@@ -1,7 +1,7 @@
 import sys; sys.path.insert(0, '/home/claude/real/testes')
 from base import *
 srv = subir()
-banco('alter table prospects disable trigger prospects_maiusculas; alter table perfis disable trigger perfis_maiusculas')   # este teste usa nomes com minúsculas; as maiúsculas têm o t29
+banco('alter table prospects disable trigger prospects_maiusculas; alter table perfis disable trigger perfis_maiusculas; alter table orcamentos disable trigger orcamentos_maiusculas; alter table pedidos disable trigger pedidos_maiusculas')   # este teste usa nomes com minúsculas; as maiúsculas têm o t29
 banco("insert into auth.users (email, encrypted_password, email_confirmed_at) values ('adminmaster@jcn.test', crypt('Senha#Forte1', gen_salt('bf', 4)), now())")
 banco("insert into perfis (id, nome, email, papel, empresa) select id, 'Admin Master', email, 'admin', 'JCN Gourmet' from auth.users where email = 'adminmaster@jcn.test'")
 try:
