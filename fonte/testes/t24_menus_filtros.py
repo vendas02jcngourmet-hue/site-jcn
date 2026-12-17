@@ -2,6 +2,7 @@
 import sys; sys.path.insert(0, '/home/claude/real/testes')
 from base import *
 srv = subir()
+banco('delete from regioes_preco')        # sem acréscimo por região: aqui vale a tabela pura (a região tem o t27)
 banco("insert into auth.users (email, encrypted_password, email_confirmed_at) values ('marina@jcn.test', crypt('Marina#2026', gen_salt('bf', 4)), now()), ('loja-lojafogo@jcngourmet.com.br', crypt('Loja#2026x', gen_salt('bf', 4)), now())")
 banco("insert into perfis (id, nome, email, papel, empresa) select id, 'Marina', email, 'vendedor', 'JCN Gourmet' from auth.users where email = 'marina@jcn.test'")
 banco("insert into perfis (id, nome, email, login, papel, vendedor_id) select u.id, 'Loja Fogo', u.email, 'lojafogo', 'ecommerce', (select id from perfis where email = 'marina@jcn.test') from auth.users u where u.email = 'loja-lojafogo@jcngourmet.com.br'")
