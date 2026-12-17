@@ -456,7 +456,10 @@ const NUCLEO = {
     for (const [i, r] of lista.entries()) { const v = { nome: r.nome, percentual: r.pct, ufs: r.ufs, ordem: i + 1 }; if (r.id) await SB.upd('regioes_preco', { id: r.id }, v); else await SB.ins('regioes_preco', [v]); }
     state.regioes = (await SB.sel('regioes_preco', 'select=*&order=ordem.asc,nome.asc')).map(r => ({ id: r.id, nome: r.nome, pct: Number(r.percentual) || 0, ufs: r.ufs || [], ordem: r.ordem }));
   },
-  async salvarOrcamento(d) { const r = await SB.rpc('salvar_orcamento', { p: d }); await carregarCRM(); return r; },
+  async salvarOrcamento(d0) {
+    const { regiao_id, ...d } = d0, r = await SB.rpc('salvar_orcamento', { p: d });
+    if (regiao_id !== undefined) await SB.upd('orcamentos', { id: r.id }, { regiao_id }).catch(() => {});      // sem a atualização 14 no banco, só não guarda a região
+    await carregarCRM(); return r; },
   async fecharOrcamento(id, p) { const r = await SB.rpc('fechar_orcamento', { p_id: id, p }); await carregarPedidos(); return r; },
   async apagarOrcamento(id) { await SB.del('orcamentos', { id }); await carregarCRM(); },
   async definirSenha(id, senha) { await SB.rpc('definir_senha', { p_usuario: id, p_senha: senha }); },

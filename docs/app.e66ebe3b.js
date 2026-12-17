@@ -3066,26 +3066,51 @@ const podeOrc = (o, u) => u && (u.papel === 'admin' || (['vendedor', 'representa
 const itemVazio = () => ({ produto_id: '', descricao: '', codigo: '', quantidade: 1, preco_unit: 0 });
 const novoOrc = pid => ({ id: '', prospect_id: pid || '', situacao: 'aberto', validade: somaDias(hojeISO(), 7), obs: '', motivo: '', motivo_detalhe: '', itens: [], aba: 'itens' });
 const rascunhoOrc = o => ({ id: o.id, numero: o.numero, prospect_id: o.prospect_id, ligacao_id: o.ligacao_id, vendedor_id: o.vendedor_id, criado_em: o.criado_em, situacao: o.situacao, validade: o.validade || '', obs: o.obs || '',
+  regiao: o.regiao_id && regioes().some(r => r.id === o.regiao_id) ? o.regiao_id : undefined,
   motivo: o.motivo || '', motivo_detalhe: o.motivo_detalhe || '', itens: o.itens.length ? o.itens.map(i => ({ produto_id: i.produto_id || '', descricao: i.descricao, codigo: i.codigo || '', quantidade: i.quantidade, preco_unit: i.preco_unit, livre: !i.produto_id })) : [], aba: o.situacao === 'nao_concluido' ? 'motivo' : 'itens' });
 const chipOrc = k => chip(SIT_ORC[k] || [k, '']);
 const orcDraft = onde => onde === 'oe' ? ui.orcEd : onde === 'ped' ? ui.pedido : onde === 'lig' ? ui.lig && ui.lig.orc : ui.drawer && ui.drawer.tipo === 'orcamento' ? ui.drawer.draft : null;
 const redesenharOrc = onde => onde === 'lig' || onde === 'ped' || onde === 'oe' ? renderApp() : renderDrawer();
-// região do orçamento: pelo estado do cliente (na ligação, o estado digitado; no orçamento completo, a cidade "Cidade/UF").
-// Sem estado, vale a região escolhida em "Catálogo e preços". Representante com produtos escolhidos: os valores dele, sem acréscimo.
+// região do orçamento: a escolhida no próprio orçamento; senão a que os preços dos itens já seguem; senão a do estado do cliente
+// (na ligação, o estado digitado; no orçamento completo, a cidade "Cidade/UF"); sem nada disso, a região escolhida em "Catálogo e preços".
+// Representante com produtos escolhidos: os valores dele, sem acréscimo.
+const PADRAO = { id: '__padrao', nome: 'Preço padrão (tabela)', pct: 0 };
 const ufOrc = (d, onde) => onde === 'lig' ? String((ui.lig || {}).uf || '').trim().toUpperCase() : (d.cliente && ufDeCidade(d.cliente.cidade)) || ((d.cliente ? null : prospectDe(d.prospect_id)) || {}).uf || '';
-const regOrc = (d, onde) => { const uf = ufOrc(d, onde); return uf ? regiaoDaUF(uf) : regVenda(); };
-const pctOrc = (d, onde) => onde === 'ped' || repCat() ? 0 : (regOrc(d, onde) || {}).pct || 0;
+const segue = (d, r) => { const its = d.itens.filter(i => i.produto_id && prod(i.produto_id) && prod(i.produto_id).preco > 0); return its.length > 0 && its.every(i => Math.abs((+i.preco_unit || 0) - comPct(prod(i.produto_id).preco, r.pct)) < 0.005); };
+function regOrc(d, onde) {
+  if (d.regiao) return d.regiao === PADRAO.id ? PADRAO : regioes().find(r => r.id === d.regiao) || PADRAO;
+  const pelaUF = ufOrc(d, onde) ? regiaoDaUF(ufOrc(d, onde)) || PADRAO : null;
+  const dosItens = [pelaUF, ...regioes(), PADRAO].filter(Boolean).find(r => segue(d, r));
+  return dosItens || pelaUF || regVenda() || PADRAO;
+}
+const pctOrc = (d, onde) => onde === 'ped' || repCat() ? 0 : regOrc(d, onde).pct || 0;
 function notaRegiao(d, onde, so) {
   if (onde === 'ped' || repCat() || !regioes().length) return '';
-  const uf = ufOrc(d, onde), r = regOrc(d, onde), pct = pctOrc(d, onde);
+  const uf = ufOrc(d, onde), r = regOrc(d, onde), pct = r.pct || 0, daUF = uf ? regiaoDaUF(uf) || PADRAO : null;
   const fora = d.itens.filter(i => i.produto_id && prod(i.produto_id) && prod(i.produto_id).preco > 0 && Math.abs((+i.preco_unit || 0) - comPct(prod(i.produto_id).preco, pct)) > 0.004);
-  return `<p class="note orc-reg" data-onde="${onde}" style="margin:0 0 10px">${uf ? `Cliente de <b>${esc(uf)}</b>: ` : 'Cliente sem estado: '}${r ? `preços da região <b>${esc(r.nome)}</b> (tabela ${pctTxt(r.pct)}).` : 'preço padrão da tabela.'}
-    ${!uf && onde !== 'lig' ? ' Coloque a cidade como "Cidade/UF" para usar a região do cliente.' : ''}
-    ${fora.length && !so ? ` <button class="linkbtn" data-act="orc-reg-aplicar" data-onde="${onde}">Atualizar ${fora.length === 1 ? 'o preço de 1 item' : `os preços de ${fora.length} itens`} para esta região</button>` : ''}</p>`;
+  return `<div class="orc-reg" data-onde="${onde}" style="margin:0 0 12px">
+    <label class="field" style="max-width:30rem"><span>Região do preço</span><select data-oreg="${onde}" ${so ? 'disabled' : ''}>
+      ${[PADRAO, ...regioes()].map(x => `<option value="${esc(x.id)}" ${x.id === r.id ? 'selected' : ''}>${esc(x.nome)}${x.id === PADRAO.id ? '' : ` (${pctTxt(x.pct)})${x.ufs.length ? ' · ' + esc(x.ufs.join(', ')) : ''}`}</option>`).join('')}</select></label>
+    <p class="note" style="margin:4px 0 0">${uf ? `Cliente de <b>${esc(uf)}</b>${daUF.id === r.id ? ': região do estado dele.' : `: a região do estado é <b>${esc(daUF.nome)}</b>.`}` : 'Escolha a região, ou coloque a cidade como "Cidade/UF" para usar a do cliente.'}
+      Ao trocar a região, os preços dos itens mudam junto.
+      ${fora.length && !so ? ` <button class="linkbtn" data-act="orc-reg-aplicar" data-onde="${onde}">Atualizar ${fora.length === 1 ? 'o preço de 1 item' : `os preços de ${fora.length} itens`} para ${esc(r.nome)}</button>` : ''}</p></div>`;
 }
-// o estado do cliente mudou: refaz só o aviso da região e, se a pessoa não estiver nele, o quadro de produtos (sem tirar o foco de quem digita)
+// o estado do cliente mudou: a região passa a ser a do estado e os preços dos itens acompanham. Refaz só o que muda na tela
+// (o quadro da região, os preços e, se a pessoa não estiver nele, o quadro de produtos), sem tirar o foco de quem digita.
 function regiaoNaTela(d, onde) {
-  const so = !podeOrc(d, eu()), n = document.querySelector(`.orc-reg[data-onde="${onde}"]`), x = document.createElement('div');
+  const so = !podeOrc(d, eu()), uf = ufOrc(d, onde), x = document.createElement('div');
+  if (uf && !so && onde !== 'ped' && !repCat()) {
+    const r = regiaoDaUF(uf) || PADRAO;
+    if (regOrc(d, onde).id !== r.id) {
+      d.regiao = r.id;
+      d.itens.forEach((i, k) => { const p = i.produto_id && prod(i.produto_id); if (!p || !(p.preco > 0)) return; i.preco_unit = comPct(p.preco, r.pct);
+        const inp = document.querySelector(`[data-oi=preco_unit][data-i="${k}"][data-onde="${onde}"]`); if (inp) inp.value = i.preco_unit;
+        const sub = inp && inp.closest('.orc-item') && inp.closest('.orc-item').querySelector('.orc-sub'); if (sub) sub.textContent = brl((+i.quantidade || 0) * i.preco_unit); });
+      const tot = document.getElementById(`orcTotal-${onde}`); if (tot) tot.textContent = brl(totalOrc(d));
+      if (d.itens.some(i => i.produto_id)) toast(`Cliente de ${uf}: preços pela região ${r.nome}.`);
+    }
+  }
+  const n = document.querySelector(`.orc-reg[data-onde="${onde}"]`);
   if (n) { x.innerHTML = notaRegiao(d, onde, so); n.replaceWith(...x.childNodes); }
   setTimeout(() => { const m = document.getElementById(`mont-${onde}`); if (m && !so && !m.contains(document.activeElement)) { x.innerHTML = montador(d, onde); m.replaceWith(...x.childNodes); } }, 0);   // depois do foco ir para o próximo campo
 }
@@ -3111,8 +3136,8 @@ function orcEditor(d, onde, so) {
   return `<div class="tabs orc-abas" role="tablist">
       <button role="tab" aria-selected="${aba === 'itens'}" data-act="orc-aba" data-aba="itens" data-onde="${onde}">Itens do orçamento</button>
       <button role="tab" aria-selected="${aba === 'motivo'}" data-act="orc-aba" data-aba="motivo" data-onde="${onde}">Por que não fechou${d.situacao === 'nao_concluido' ? ' •' : ''}</button></div>
-    ${aba === 'itens' ? `${itensV.length ? `<div class="orc-itens">${linhas}</div>` : `<p class="note" style="margin:0 0 8px">Nenhum item ainda. Escolha os produtos abaixo.</p>`}
-      ${notaRegiao(d, onde, so)}${so ? '' : montador(d, onde)}
+    ${aba === 'itens' ? `${notaRegiao(d, onde, so)}${itensV.length ? `<div class="orc-itens">${linhas}</div>` : `<p class="note" style="margin:0 0 8px">Nenhum item ainda. Escolha os produtos abaixo.</p>`}
+      ${so ? '' : montador(d, onde)}
       <p class="orc-total">Total <b id="${id('orcTotal')}">${brl(totalOrc(d))}</b></p>
       <div class="grid2"><label class="field"><span>Válido até</span><input type="date" data-oe="validade" data-onde="${onde}" value="${esc(d.validade)}" ${dis}></label>
         <label class="field"><span>Situação</span><select data-oe="situacao" data-onde="${onde}" ${dis}>${Object.entries(SIT_ORC).filter(([k]) => k !== 'concluido' || sit === 'concluido').map(([k, [t]]) => `<option value="${k}" ${k === sit ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
@@ -3174,7 +3199,7 @@ function problemaOrc(d) {
   if (d.situacao === 'nao_concluido' && !d.motivo) return 'Na aba "Por que não fechou", escolha o motivo.';
   return '';
 }
-const corpoOrc = d => ({ id: d.id || '', prospect_id: d.prospect_id, ligacao_id: d.ligacao_id || '', situacao: d.situacao, validade: d.validade || '', obs: d.obs, motivo: d.situacao === 'nao_concluido' ? d.motivo : '', motivo_detalhe: d.situacao === 'nao_concluido' ? d.motivo_detalhe : '',
+const corpoOrc = d => ({ regiao_id: repCat() || !regioes().length ? undefined : ((r => r.id === '__padrao' ? null : r.id)(regOrc(d, d.cliente ? 'oe' : 'dr'))), id: d.id || '', prospect_id: d.prospect_id, ligacao_id: d.ligacao_id || '', situacao: d.situacao, validade: d.validade || '', obs: d.obs, motivo: d.situacao === 'nao_concluido' ? d.motivo : '', motivo_detalhe: d.situacao === 'nao_concluido' ? d.motivo_detalhe : '',
   itens: d.itens.filter(i => i.produto_id || (i.descricao || '').trim()).map(i => ({ produto_id: i.produto_id, descricao: i.descricao.trim(), codigo: i.codigo, quantidade: Math.round(+i.quantidade), preco_unit: +i.preco_unit || 0 })) });
 
 /* gaveta do orçamento */
@@ -3318,6 +3343,11 @@ function campoOrc(t, final) {
   const tot = $(`#orcTotal-${onde}`); if (tot) tot.textContent = brl(totalOrc(d));
 }
 document.addEventListener('input', ev => { const t = ev.target; if (t.dataset && (t.dataset.oe || t.dataset.oi)) campoOrc(t, false); });
+// região do preço escolhida no orçamento: os itens do cadastro passam para a tabela + a % dela
+document.addEventListener('change', ev => { const t = ev.target; if (!t.dataset || !t.dataset.oreg) return; const onde = t.dataset.oreg, d = orcDraft(onde); if (!d) return;
+  d.regiao = t.value; const pct = pctOrc(d, onde);
+  d.itens.forEach(i => { const p = i.produto_id && prod(i.produto_id); if (p && p.preco > 0) i.preco_unit = comPct(p.preco, pct); });
+  redesenharOrc(onde); toast(`Preços pela região ${regOrc(d, onde).nome}.`); });
 document.addEventListener('change', ev => { const t = ev.target; if (t.dataset && (t.dataset.oe || t.dataset.oi)) campoOrc(t, true); });
 
 /* ---------- Orçamentos (no lugar de "Lançar pedido") ----------
@@ -4033,7 +4063,10 @@ const NUCLEO = {
     for (const [i, r] of lista.entries()) { const v = { nome: r.nome, percentual: r.pct, ufs: r.ufs, ordem: i + 1 }; if (r.id) await SB.upd('regioes_preco', { id: r.id }, v); else await SB.ins('regioes_preco', [v]); }
     state.regioes = (await SB.sel('regioes_preco', 'select=*&order=ordem.asc,nome.asc')).map(r => ({ id: r.id, nome: r.nome, pct: Number(r.percentual) || 0, ufs: r.ufs || [], ordem: r.ordem }));
   },
-  async salvarOrcamento(d) { const r = await SB.rpc('salvar_orcamento', { p: d }); await carregarCRM(); return r; },
+  async salvarOrcamento(d0) {
+    const { regiao_id, ...d } = d0, r = await SB.rpc('salvar_orcamento', { p: d });
+    if (regiao_id !== undefined) await SB.upd('orcamentos', { id: r.id }, { regiao_id }).catch(() => {});      // sem a atualização 14 no banco, só não guarda a região
+    await carregarCRM(); return r; },
   async fecharOrcamento(id, p) { const r = await SB.rpc('fechar_orcamento', { p_id: id, p }); await carregarPedidos(); return r; },
   async apagarOrcamento(id) { await SB.del('orcamentos', { id }); await carregarCRM(); },
   async definirSenha(id, senha) { await SB.rpc('definir_senha', { p_usuario: id, p_senha: senha }); },
