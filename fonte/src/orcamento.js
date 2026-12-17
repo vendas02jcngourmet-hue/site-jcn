@@ -36,8 +36,8 @@ function notaRegiao(d, onde, so) {
   const uf = ufOrc(d, onde), r = regOrc(d, onde), pct = r.pct || 0, daUF = uf ? regiaoDaUF(uf) || PADRAO : null;
   const fora = d.itens.filter(i => i.produto_id && prod(i.produto_id) && prod(i.produto_id).preco > 0 && Math.abs((+i.preco_unit || 0) - comPct(prod(i.produto_id).preco, pct)) > 0.004);
   return `<div class="orc-reg" data-onde="${onde}" style="margin:0 0 12px">
-    <label class="field" style="max-width:30rem"><span>Região do preço</span><select data-oreg="${onde}" ${so ? 'disabled' : ''}>
-      ${[PADRAO, ...regioes()].map(x => `<option value="${esc(x.id)}" ${x.id === r.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></label>
+    <p class="leg" style="margin:0 0 6px"><b>Região do preço</b></p>
+    <div class="pk-cats" role="group" aria-label="Região do preço">${[PADRAO, ...regioes()].map(x => `<button class="chip${x.id === r.id ? ' on' : ''}" data-act="orc-reg" data-id="${esc(x.id)}" data-onde="${onde}" aria-pressed="${x.id === r.id}" ${so ? 'disabled' : ''}>${esc(x.id === PADRAO.id ? 'Padrão' : x.nome)}</button>`).join('')}</div>
     <p class="note" style="margin:4px 0 0">${uf ? `Cliente de <b>${esc(uf)}</b>${daUF.id === r.id ? ': região do estado dele.' : `: a região do estado é <b>${esc(daUF.nome)}</b>.`}` : 'Escolha a região, ou coloque a cidade como "Cidade/UF" para usar a do cliente.'}
       Ao trocar a região, os preços dos itens mudam junto.
       ${fora.length && !so ? ` <button class="linkbtn" data-act="orc-reg-aplicar" data-onde="${onde}">Atualizar ${fora.length === 1 ? 'o preço de 1 item' : `os preços de ${fora.length} itens`} para ${esc(r.nome)}</button>` : ''}</p></div>`;
@@ -291,8 +291,8 @@ function campoOrc(t, final) {
 }
 document.addEventListener('input', ev => { const t = ev.target; if (t.dataset && (t.dataset.oe || t.dataset.oi)) campoOrc(t, false); });
 // região do preço escolhida no orçamento: os itens do cadastro passam para a tabela + a % dela
-document.addEventListener('change', ev => { const t = ev.target; if (!t.dataset || !t.dataset.oreg) return; const onde = t.dataset.oreg, d = orcDraft(onde); if (!d) return;
-  d.regiao = t.value; const pct = pctOrc(d, onde);
+Object.assign(acts, { 'orc-reg': e => { const onde = e.dataset.onde, d = orcDraft(onde); if (!d || !podeOrc(d, eu())) return;
+  d.regiao = e.dataset.id; const pct = pctOrc(d, onde);
   d.itens.forEach(i => { const p = i.produto_id && prod(i.produto_id); if (p && p.preco > 0) i.preco_unit = comPct(p.preco, pct); });
-  redesenharOrc(onde); toast(`Preços pela região ${regOrc(d, onde).nome}.`); });
+  redesenharOrc(onde); toast(`Preços pela região ${regOrc(d, onde).nome}.`); } });
 document.addEventListener('change', ev => { const t = ev.target; if (t.dataset && (t.dataset.oe || t.dataset.oi)) campoOrc(t, true); });
