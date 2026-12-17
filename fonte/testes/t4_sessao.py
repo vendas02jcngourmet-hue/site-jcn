@@ -2,6 +2,7 @@
 import sys; sys.path.insert(0, '/home/claude/real/testes')
 from base import *
 srv = subir({'EMU_VALIDADE': '5'})          # o bilhete de acesso vale só 5 segundos: o site precisa renová-lo sozinho o tempo todo
+banco('alter table prospects disable trigger prospects_maiusculas; alter table perfis disable trigger perfis_maiusculas')   # este teste usa nomes com minúsculas; as maiúsculas têm o t29
 banco('delete from regioes_preco')        # sem acréscimo por região: aqui vale a tabela pura (a região tem o t27)
 def conta(nome, email, papel, senha):
     banco(f"insert into auth.users (email, encrypted_password, email_confirmed_at) values ('{email}', crypt('{senha}', gen_salt('bf', 4)), now())")
