@@ -1,0 +1,63 @@
+# Acréscimo por região (estado): tela da administração, catálogo por região e preço sugerido no orçamento pelo estado do cliente
+import sys; sys.path.insert(0, '/home/claude/real/testes')
+from base import *
+srv = subir()
+banco("insert into auth.users (email, encrypted_password, email_confirmed_at) values ('marina@jcn.test', crypt('Marina#2026', gen_salt('bf', 4)), now())")
+banco("insert into perfis (id, nome, email, papel, empresa) select id, 'Marina Tavares', email, 'vendedor', 'JCN Gourmet' from auth.users where email = 'marina@jcn.test'")
+VEND = banco("select id from perfis where email = 'marina@jcn.test'")
+def como(quem, q):
+    r = banco(f"set role authenticated; select set_config('request.jwt.claim.sub', '{quem}', false); {q}").split('\n')
+    return '\n'.join(r[2:]) if r[0] == 'SET' else '\n'.join(r)
+def falha(quem, q):
+    try: como(quem, q); return ''
+    except RuntimeError as e: return str(e)
+base = float(banco("select valor from precos x join produtos p on p.id = x.produto_id where p.codigo = 'FF996'"))
+brl = lambda v: ('R$ ' + f'{v:,.2f}').replace(',', 'X').replace('.', ',').replace('X', '.')
+try:
+  ok(banco("select string_agg(nome || ':' || percentual::int, ',' order by ordem) from regioes_preco") == 'Sudeste - SP:6,Sudeste - MG, RJ e ES:12,Sul:12,Centro-Oeste:16,Nordeste:22,Norte:22,Colaborador:-5', 'regiões da planilha no banco')
+  ok('42501' in falha(VEND, "insert into regioes_preco (nome, percentual) values ('x', 1)") or 'row-level' in falha(VEND, "insert into regioes_preco (nome, percentual) values ('x', 1)"), 'vendedor não altera regiões')
+  ok(como(VEND, "select count(*) from regioes_preco") == '7', 'vendedor lê as regiões')
+  ok('não é um estado' in falha('00000000-0000-0000-0000-00000000000a', "insert into regioes_preco (nome, ufs) values ('x', array['XX'])"), 'servidor recusa sigla que não é estado')
+  with sync_playwright() as p:
+    br = p.chromium.launch(); pg, errs = pagina(br); W = lambda ms=300: pg.wait_for_timeout(ms)
+    pg.goto(B); W(1200); entrar(pg, 'vendas', 'admin@jcn.test', 'Admin#2026')
+    ir(pg, 'regioes'); W()
+    ok(pg.locator('#tblRegioes tbody tr').count() == 7, 'tela Preços por região com as 7 regiões')
+    pg.screenshot(path=R + '/testes/shots/t27_regioes.png', full_page=True)
+    # SP sai da região SP e vai para MG/RJ/ES: dá erro se ficar nas duas
+    pg.fill('[data-reg=ufs][data-i="1"]', 'MG, RJ, ES, SP'); pg.click('[data-act=reg-salvar]'); W(500)
+    ok('SP' in pg.inner_text('.main .err') and 'uma só' in pg.inner_text('.main .err'), 'estado em duas regiões: aviso na tela')
+    pg.fill('[data-reg=ufs][data-i="0"]', ''); pg.fill('[data-reg=pct][data-i="2"]', '13.5'); pg.click('[data-act=reg-salvar]'); parado(pg, 900)
+    ok(banco("select percentual || '|' || array_to_string(ufs, ',') from regioes_preco where nome = 'Sudeste - MG, RJ e ES'") == '12.00|ES,MG,RJ,SP', 'SP passou para a região de MG, RJ e ES')
+    ok(banco("select percentual from regioes_preco where nome = 'Sul'") == '13.50', 'Sul agora com 13,5%')
+    pg.click('[data-act=reg-add]'); W(); pg.fill('[data-reg=nome][data-i="7"]', 'Teste'); pg.fill('[data-reg=pct][data-i="7"]', '3'); pg.click('[data-act=reg-salvar]'); parado(pg, 900)
+    ok(banco("select count(*) from regioes_preco") == '8', 'região nova gravada')
+    pg.click('[data-act=reg-rem][data-i="7"]'); W(); pg.click('[data-act=reg-salvar]'); parado(pg, 900)
+    ok(banco("select count(*) from regioes_preco") == '7', 'região tirada')
+    banco("update regioes_preco set ufs = array['MG','RJ','ES'] where nome like 'Sudeste - MG%'; update regioes_preco set ufs = array['SP'], percentual = 6 where nome = 'Sudeste - SP'; update regioes_preco set percentual = 12 where nome = 'Sul'")
+    sair(pg)
+    # ---------- vendedor: catálogo por região
+    entrar(pg, 'vendas', 'marina@jcn.test', 'Marina#2026'); ir(pg, 'catalogo'); W(500)
+    pg.fill('#bv', 'FF996'); pg.press('#bv', 'Enter'); W(500)
+    ok(brl(base) in pg.inner_text('.cards'), 'catálogo: preço padrão da tabela ' + brl(base))
+    ne = banco("select id from regioes_preco where nome = 'Nordeste'"); pg.select_option('#regVenda', ne); W(500)
+    ok(brl(round(base * 1.22, 2)) in pg.inner_text('.cards'), 'catálogo com Nordeste: tabela + 22% = ' + brl(round(base * 1.22, 2)))
+    pg.screenshot(path=R + '/testes/shots/t27_catalogo.png')
+    # ---------- orçamento: preço pelo estado do cliente
+    ir(pg, 'orcamentos'); pg.click('[data-act=oe-novo]'); W()
+    pg.fill('[data-oc=nome]', 'Restaurante da Bahia'); pg.fill('[data-oc=cidade]', 'Salvador/BA'); pg.press('[data-oc=cidade]', 'Tab'); W(500)
+    ok('Nordeste' in pg.inner_text('.orc-reg') and 'BA' in pg.inner_text('.orc-reg'), 'orçamento mostra a região do cliente: ' + pg.inner_text('.orc-reg'))
+    pg.fill('#mont-oe [data-pk=busca]', 'FF996'); W(700); pg.click('#mont-oe .pk-card >> nth=0'); W(); pg.click('#mont-oe [data-act=pk-grelha]:has-text("FF996")'); W(); pg.click('#mont-oe [data-act=pk-add]'); W()
+    ok(pg.input_value('[data-oi=preco_unit][data-i="0"]') == str(round(base * 1.22, 2)), 'item entra com tabela + 22%: ' + pg.input_value('[data-oi=preco_unit][data-i="0"]'))
+    pg.fill('[data-oc=cidade]', 'Curitiba/PR'); pg.press('[data-oc=cidade]', 'Tab'); W(500)
+    ok('Sul' in pg.inner_text('.orc-reg') and pg.locator('[data-act=orc-reg-aplicar]').count() == 1, 'mudou para PR: oferece atualizar os preços para o Sul')
+    pg.click('[data-act=orc-reg-aplicar]'); W()
+    ok(pg.input_value('[data-oi=preco_unit][data-i="0"]') == str(round(base * 1.12, 2)), 'preço atualizado para tabela + 12%: ' + pg.input_value('[data-oi=preco_unit][data-i="0"]'))
+    pg.screenshot(path=R + '/testes/shots/t27_orcamento.png', full_page=True)
+    pg.fill('[data-oc=cidade]', 'Catanduva'); pg.press('[data-oc=cidade]', 'Tab'); W(500)
+    ok('sem estado' in pg.inner_text('.orc-reg'), 'cidade sem UF: avisa e usa o padrão (ou a região do catálogo)')
+    ok(not errs, 'sem erro no console: ' + ' | '.join(errs[:3]))
+    br.close()
+finally:
+  srv.terminate()
+print(F); print('\nFALHAS:', ', '.join(F) if F else 'nenhuma')

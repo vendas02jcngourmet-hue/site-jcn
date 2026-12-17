@@ -2,6 +2,7 @@
 import sys, subprocess, urllib.error; sys.path.insert(0, '/home/claude/real/testes')
 from base import *
 srv = subir()
+banco('delete from regioes_preco')        # sem acréscimo por região: aqui vale a tabela pura (a região tem o t27)
 brl = lambda v: 'R$ ' + f'{v:,.2f}'.replace(',', 'X').replace('.', ',').replace('X', '.')
 def conta(nome, email, papel, senha):
     banco(f"insert into auth.users (email, encrypted_password, email_confirmed_at) values ('{email}', crypt('{senha}', gen_salt('bf', 4)), now())")

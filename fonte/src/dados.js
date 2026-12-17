@@ -54,6 +54,8 @@ async function carregarCatalogo() {
   // representante com produtos escolhidos pela administração: só esses, pelos valores dele (sem nenhum, a tabela inteira)
   const libRep = papelAtual() === 'representante' ? await selTudo('catalogo_loja', 'select=produto_id,preco&order=produto_id.asc').catch(() => []) : [];
   const rep = new Map(libRep.map(x => [x.produto_id, Number(x.preco)])); state.repCat = rep.size > 0;
+  // acréscimo por região (estado): tabela + a % da região; sem a atualização 13 no banco, fica só a tabela
+  state.regioes = interno ? (await SB.sel('regioes_preco', 'select=*&order=ordem.asc,nome.asc').catch(() => [])).map(r => ({ id: r.id, nome: r.nome, pct: Number(r.percentual) || 0, ufs: r.ufs || [], ordem: r.ordem })) : [];
   const catDe = new Map(cats.map(c => [c.id, CAT_ID[c.slug] || c.slug]));
   const preco = new Map(precos.map(x => [x.produto_id, Number(x.valor)])), vitr = new Map(vit.map(x => [x.produto_id, Number(x.preco)]));
   const fotosDe = {}, fornosDe2 = {};
@@ -447,6 +449,13 @@ const NUCLEO = {
   async salvarProspect(id, campos) { const r = await SB.upd('prospects', { id }, campos); if (!r.length) throw new Error('Você não tem permissão para alterar este cadastro.'); await carregarCRM(); },
   async apagarLigacao(id) { await SB.del('ligacoes', { id }); await carregarCRM(); },
   async apagarProspect(id) { await SB.del('prospects', { id }); await carregarCRM(); },
+  async salvarRegioes(lista) {                                       // administração: grava as regiões da tela (apaga as que saíram)
+    const antes = state.regioes || [], fica = new Set(lista.filter(r => r.id).map(r => r.id));
+    for (const r of antes) if (!fica.has(r.id)) await SB.del('regioes_preco', { id: r.id });
+    for (const r of lista) { const a = antes.find(x => x.id === r.id); if (a && a.ufs.some(u => !r.ufs.includes(u))) await SB.upd('regioes_preco', { id: r.id }, { ufs: a.ufs.filter(u => r.ufs.includes(u)) }); }   // primeiro tira os estados que mudam de região
+    for (const [i, r] of lista.entries()) { const v = { nome: r.nome, percentual: r.pct, ufs: r.ufs, ordem: i + 1 }; if (r.id) await SB.upd('regioes_preco', { id: r.id }, v); else await SB.ins('regioes_preco', [v]); }
+    state.regioes = (await SB.sel('regioes_preco', 'select=*&order=ordem.asc,nome.asc')).map(r => ({ id: r.id, nome: r.nome, pct: Number(r.percentual) || 0, ufs: r.ufs || [], ordem: r.ordem }));
+  },
   async salvarOrcamento(d) { const r = await SB.rpc('salvar_orcamento', { p: d }); await carregarCRM(); return r; },
   async fecharOrcamento(id, p) { const r = await SB.rpc('fechar_orcamento', { p_id: id, p }); await carregarPedidos(); return r; },
   async apagarOrcamento(id) { await SB.del('orcamentos', { id }); await carregarCRM(); },

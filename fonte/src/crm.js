@@ -256,4 +256,4 @@ document.addEventListener('input', ev => {
   if (t.dataset && t.dataset.pd && ui.drawer && ui.drawer.draft) ui.drawer.draft[t.dataset.pd] = t.value;
   if (t.id === 'pcBusca') { ui.pcF.busca = t.value; clearTimeout(tPc); tPc = setTimeout(() => { renderApp(); const i = $('#pcBusca'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 300); }
 });
-document.addEventListener('change', ev => { const t = ev.target; if (t.dataset && t.dataset.lg && ui.lig) ui.lig[t.dataset.lg] = t.value; if (t.dataset && t.dataset.pd && ui.drawer && ui.drawer.draft) ui.drawer.draft[t.dataset.pd] = t.value; });
+document.addEventListener('change', ev => { const t = ev.target; if (t.dataset && t.dataset.lg && ui.lig) { ui.lig[t.dataset.lg] = t.value; if (t.dataset.lg === 'uf' && ui.lig.orc && regioes().length) regiaoNaTela(ui.lig.orc, 'lig'); } if (t.dataset && t.dataset.pd && ui.drawer && ui.drawer.draft) ui.drawer.draft[t.dataset.pd] = t.value; });

@@ -7,7 +7,7 @@ const CAT26 = [["ff006","industriais","Fogão Perfil 5, 2 bocas, queimadores sim
 const FORNOS_POR = {"p5p":["ff162","ff162ti","ff162tv"],"p7p":["ff164","ff164tv"],"p5g":["ff163","ff163ti","ff163tv","ff163tv-i"],"p7g":["ff165","ff165tv"]};
 const CATEGORIAS = [["colors","Linha Colors"],["industriais","Fogões baixa pressão"],["altapressao","Fogões alta pressão"],["camping","Fogões camping"],["fornos","Fornos cavalete"],["fornosavulsos","Fornos avulsos"],["tacho","Tachos fritadores"],["sanduicheiras","Sanduicheiras"],["chapeiras","Chapeiras"],["disco","Discos de arado"],["picadores","Picadores de legumes"],["engenho","Engenhos"],["mesas","Mesas de panificação"],["lanca","Lança-chamas e mangueiras"],["banquetas","Banquetas"],["cabideiros","Cabideiros"],["prateleiras","Prateleiras"],["portaopet","Portão pet"]];
 
-const IMG = {"bige": "img/bige.webp", "carlos": "img/carlos.webp", "carlos_hi": "img/carlos_hi.webp", "close_carlos": "img/close_carlos.webp", "close_helena": "img/close_helena.webp", "close_rosa": "img/close_rosa.webp", "cover": "img/cover.webp", "dirce": "img/dirce.webp", "helena": "img/helena.webp", "idalina": "img/idalina.webp", "l_alta": "img/l_alta.webp", "l_banqueta": "img/l_banqueta.webp", "l_chapa": "img/l_chapa.webp", "l_disco": "img/l_disco.webp", "l_engenho": "img/l_engenho.webp", "l_forno": "img/l_forno.webp", "l_forno2": "img/l_forno2.webp", "l_ind5": "img/l_ind5.webp", "l_ind7": "img/l_ind7.webp", "l_inox": "img/l_inox.webp", "l_lanca": "img/l_lanca.webp", "l_mangueira": "img/l_mangueira.webp", "l_mesa": "img/l_mesa.webp", "l_picador": "img/l_picador.webp", "l_sand": "img/l_sand.webp", "l_tacho": "img/l_tacho.webp", "lair": "img/lair.webp", "mateus": "img/mateus.webp", "meire": "img/meire.webp", "rosa": "img/rosa.webp", "zeze": "img/zeze.webp", "zilda": "img/zilda.webp", "zilda_hi": "img/zilda_hi.webp", "c_bqa-br": "img/c_bqa-br.webp", "c_bqa-pt": "img/c_bqa-pt.webp", "c_bqb-br": "img/c_bqb-br.webp", "c_bqb-pt": "img/c_bqb-pt.webp", "c_cab-br": "img/c_cab-br.webp", "c_cab-pt": "img/c_cab-pt.webp", "c_chp-1050cl": "img/c_chp-1050cl.webp", "c_chp-1250cl": "img/c_chp-1250cl.webp", "c_chp-4550cl": "img/c_chp-4550cl.webp", "c_chp-6550cl": "img/c_chp-6550cl.webp", "c_chp-8550cl": "img/c_chp-8550cl.webp", "c_cmp-azul": "img/c_cmp-azul.webp", "c_cmp-carbono": "img/c_cmp-carbono.webp", "c_cmp-inox": "img/c_cmp-inox.webp", "c_cmp-vermelho": "img/c_cmp-vermelho.webp", "c_dsc-fd001": "img/c_dsc-fd001.webp", "c_dsc-fd002": "img/c_dsc-fd002.webp", "c_dsc-fd003": "img/c_dsc-fd003.webp", "c_dsc-fd0040": "img/c_dsc-fd0040.webp", "c_eng-p30": "img/c_eng-p30.webp", "c_eng-p60": "img/c_eng-p60.webp", "c_ff009": "img/c_ff009.webp", "c_ff011": "img/c_ff011.webp", "c_ff014": "img/c_ff014.webp", "c_ff016": "img/c_ff016.webp", "c_ff017": "img/c_ff017.webp", "c_ff019": "img/c_ff019.webp", "c_ff022": "img/c_ff022.webp", "c_ff022tv": "img/c_ff022tv.webp", "c_ff100": "img/c_ff100.webp", "c_ff101": "img/c_ff101.webp", "c_ff103": "img/c_ff103.webp", "c_ff107": "img/c_ff107.webp", "c_ff109": "img/c_ff109.webp", "c_ff111": "img/c_ff111.webp", "c_ff114": "img/c_ff114.webp", "c_ff116": "img/c_ff116.webp", "c_ff143": "img/c_ff143.webp", "c_ff147": "img/c_ff147.webp", "c_fog2inox": "img/c_fog2inox.webp", "c_fog6inox": "img/c_fog6inox.webp", "c_frit40": "img/c_frit40.webp", "c_kitap": "img/c_kitap.webp", "c_lanca-1m": "img/c_lanca-1m.webp", "c_lanca-2m": "img/c_lanca-2m.webp", "c_mesa-com": "img/c_mesa-com.webp", "c_mesa-sem": "img/c_mesa-sem.webp", "c_pic-fp001": "img/c_pic-fp001.webp", "c_pic-fp002": "img/c_pic-fp002.webp", "c_pic-fp003": "img/c_pic-fp003.webp", "c_snd-4040snd": "img/c_snd-4040snd.webp", "c_snd-4040sndp": "img/c_snd-4040sndp.webp", "c_snd-4060snd": "img/c_snd-4060snd.webp", "c_snd-4060sndp": "img/c_snd-4060sndp.webp", "c_snd-4080snd": "img/c_snd-4080snd.webp", "c_snd-4080sndp": "img/c_snd-4080sndp.webp", "meire_hi": "img/meire_hi.webp"};      // nome da imagem -> arquivo na pasta img/
+const IMG = {"bige": "img/bige.webp", "carlos": "img/carlos.webp", "carlos_hi": "img/carlos_hi.webp", "close_carlos": "img/close_carlos.webp", "close_helena": "img/close_helena.webp", "close_rosa": "img/close_rosa.webp", "cover": "img/cover.webp", "dirce": "img/dirce.webp", "helena": "img/helena.webp", "idalina": "img/idalina.webp", "l_alta": "img/l_alta.webp", "l_banqueta": "img/l_banqueta.webp", "l_chapa": "img/l_chapa.webp", "l_disco": "img/l_disco.webp", "l_engenho": "img/l_engenho.webp", "l_forno": "img/l_forno.webp", "l_forno2": "img/l_forno2.webp", "l_ind5": "img/l_ind5.webp", "l_ind7": "img/l_ind7.webp", "l_inox": "img/l_inox.webp", "l_lanca": "img/l_lanca.webp", "l_mangueira": "img/l_mangueira.webp", "l_mesa": "img/l_mesa.webp", "l_picador": "img/l_picador.webp", "l_sand": "img/l_sand.webp", "l_tacho": "img/l_tacho.webp", "lair": "img/lair.webp", "mateus": "img/mateus.webp", "meire": "img/meire.webp", "rosa": "img/rosa.webp", "zeze": "img/zeze.webp", "zilda": "img/zilda.webp", "zilda_hi": "img/zilda_hi.webp", "c_bqa-br": "img/c_bqa-br.webp", "c_bqa-pt": "img/c_bqa-pt.webp", "c_bqb-br": "img/c_bqb-br.webp", "c_bqb-pt": "img/c_bqb-pt.webp", "c_cab-br": "img/c_cab-br.webp", "c_cab-pt": "img/c_cab-pt.webp", "c_chp-1050cl": "img/c_chp-1050cl.webp", "c_chp-1250cl": "img/c_chp-1250cl.webp", "c_chp-4550cl": "img/c_chp-4550cl.webp", "c_chp-6550cl": "img/c_chp-6550cl.webp", "c_chp-8550cl": "img/c_chp-8550cl.webp", "c_cmp-azul": "img/c_cmp-azul.webp", "c_cmp-carbono": "img/c_cmp-carbono.webp", "c_cmp-inox": "img/c_cmp-inox.webp", "c_cmp-vermelho": "img/c_cmp-vermelho.webp", "c_dsc-fd001": "img/c_dsc-fd001.webp", "c_dsc-fd002": "img/c_dsc-fd002.webp", "c_dsc-fd003": "img/c_dsc-fd003.webp", "c_dsc-fd0040": "img/c_dsc-fd0040.webp", "c_eng-p30": "img/c_eng-p30.webp", "c_eng-p60": "img/c_eng-p60.webp", "c_ff009": "img/c_ff009.webp", "c_ff011": "img/c_ff011.webp", "c_ff014": "img/c_ff014.webp", "c_ff016": "img/c_ff016.webp", "c_ff017": "img/c_ff017.webp", "c_ff019": "img/c_ff019.webp", "c_ff022": "img/c_ff022.webp", "c_ff022tv": "img/c_ff022tv.webp", "c_ff100": "img/c_ff100.webp", "c_ff101": "img/c_ff101.webp", "c_ff103": "img/c_ff103.webp", "c_ff107": "img/c_ff107.webp", "c_ff109": "img/c_ff109.webp", "c_ff111": "img/c_ff111.webp", "c_ff114": "img/c_ff114.webp", "c_ff116": "img/c_ff116.webp", "c_ff143": "img/c_ff143.webp", "c_ff147": "img/c_ff147.webp", "c_fog2inox": "img/c_fog2inox.webp", "c_fog6inox": "img/c_fog6inox.webp", "c_frit40": "img/c_frit40.webp", "c_kitap": "img/c_kitap.webp", "c_lanca-1m": "img/c_lanca-1m.webp", "c_lanca-2m": "img/c_lanca-2m.webp", "c_mesa-com": "img/c_mesa-com.webp", "c_mesa-sem": "img/c_mesa-sem.webp", "c_pic-fp001": "img/c_pic-fp001.webp", "c_pic-fp002": "img/c_pic-fp002.webp", "c_pic-fp003": "img/c_pic-fp003.webp", "c_snd-4040snd": "img/c_snd-4040snd.webp", "c_snd-4040sndp": "img/c_snd-4040sndp.webp", "c_snd-4060snd": "img/c_snd-4060snd.webp", "c_snd-4060sndp": "img/c_snd-4060sndp.webp", "c_snd-4080snd": "img/c_snd-4080snd.webp", "c_snd-4080sndp": "img/c_snd-4080sndp.webp", "meire_hi": "img/meire_hi.webp", "c_churr-preta": "img/c_churr-preta.webp", "c_churr-vermelha": "img/c_churr-vermelha.webp"};      // nome da imagem -> arquivo na pasta img/
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -557,7 +557,7 @@ function modelos(lista) { const m = new Map(); lista.forEach(x => { const p = x.
 // (na loja, só os que o administrador liberou, pelo valor da conta).
 function fornosDe(p, ctx, u) {
   const lib = ctx === 'loja' ? ((u || {}).liberados || {}) : null;
-  return (p.fornos || []).map(prod).filter(f => f && f.ativo && !f.fora && (cat(f.cat) || {}).ativa && (lib ? lib[f.id] > 0 : ctx === 'site' ? precoSite(f) > 0 : f.preco > 0)).map(f => ({ p: f, preco: lib ? lib[f.id] : ctx === 'site' ? precoSite(f) : f.preco }));
+  return (p.fornos || []).map(prod).filter(f => f && f.ativo && !f.fora && (cat(f.cat) || {}).ativa && (lib ? lib[f.id] > 0 : ctx === 'site' ? precoSite(f) > 0 : f.preco > 0)).map(f => ({ p: f, preco: lib ? lib[f.id] : ctx === 'site' ? precoSite(f) : ctx === 'venda' ? comPct(f.preco, pctVenda()) : f.preco }));
 }
 const nomeForno = (f, curto) => f.nome.replace(/^Forno avulso\s+/i, '').replace(curto ? /\s*\(Perfil \d\)$/ : /^$/, '').replace(/^./, c => c.toUpperCase());   // na ficha do fogão o Perfil já está no título
 const rotuloOpcoes = (varias, forno) => varias ? (forno ? 'Escolher grelha e forno' : 'Escolher a grelha') : 'Adicionar, com ou sem forno';
@@ -591,7 +591,7 @@ function chipsFogao(lista, f, act, extra = '') {
 }
 const ONDE = { loja: ['Adicionar ao carrinho', 'no carrinho'], site: ['Adicionar à sacola', 'na sacola'], venda: ['Adicionar ao orçamento', 'no orçamento'] };
 const NAV = {
-  admin: [['produtos', 'Produtos'], ['categorias', 'Categorias'], ['conteudo', 'Site e galeria'], ['catalogo', 'Tabela de preços'], ['lojas', 'Contas e-commerce'], ['orcamentos', 'Orçamentos'], ['pedidos', 'Pedidos'], ['financeiro', 'Financeiro'], ['ligacoes', 'Ligações'], ['clientes', 'Possíveis clientes'], ['rel-lig', 'Relatório de ligações'], ['galeria', 'Galeria de fotos'], ['rh', 'Currículos (RH)'], ['rh-agenda', 'Reuniões do RH'], ['avisos', 'Avisos no Telegram'], ['usuarios', 'Usuários']],
+  admin: [['produtos', 'Produtos'], ['categorias', 'Categorias'], ['conteudo', 'Site e galeria'], ['catalogo', 'Tabela de preços'], ['regioes', 'Preços por região'], ['lojas', 'Contas e-commerce'], ['orcamentos', 'Orçamentos'], ['pedidos', 'Pedidos'], ['financeiro', 'Financeiro'], ['ligacoes', 'Ligações'], ['clientes', 'Possíveis clientes'], ['rel-lig', 'Relatório de ligações'], ['galeria', 'Galeria de fotos'], ['rh', 'Currículos (RH)'], ['rh-agenda', 'Reuniões do RH'], ['avisos', 'Avisos no Telegram'], ['usuarios', 'Usuários']],
   vendedor: [['catalogo', 'Catálogo e preços'], ['orcamentos', 'Orçamentos'], ['pedidos', 'Pedidos'], ['ligacoes', 'Ligações'], ['clientes', 'Possíveis clientes'], ['lojas', 'Contas e-commerce'], ['galeria', 'Galeria de fotos']],
   representante: [['catalogo', 'Catálogo e preços'], ['orcamentos', 'Orçamentos'], ['pedidos', 'Meus pedidos'], ['galeria', 'Galeria de fotos']],
   financeiro: [['financeiro', 'Financeiro'], ['pedidos', 'Pedidos']],
@@ -626,7 +626,15 @@ const eu = () => state.usuarios.find(u => u.id === sessao && u.ativo) || null;
 const user = id => state.usuarios.find(u => u.id === id);
 const chip = ([t, c]) => `<span class="chip ${c}">${esc(t)}</span>`;
 const kb = n => n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
-const precoTxt = v => v > 0 ? brl(v) : 'A definir';   // o catálogo não traz preços: zero é "ainda sem preço"
+const precoTxt = v => v > 0 ? brl(v) : 'A definir';
+// Acréscimo por região: cada produto tem um preço só (a tabela) e cada região soma a sua % (atualização 13 do banco).
+const regioes = () => state.regioes || [];
+const regiaoDaUF = uf => regioes().find(r => r.ufs.includes(String(uf || '').trim().toUpperCase())) || null;
+const comPct = (v, pct) => v > 0 ? Math.round(v * (1 + (pct || 0) / 100) * 100) / 100 : 0;
+const pctTxt = n => (n > 0 ? '+' : n < 0 ? '−' : '') + String(Math.abs(n)).replace('.', ',') + '%';
+const ufDeCidade = t => { const m = String(t || '').trim().match(/(?:^|[\s\/,-])([A-Za-z]{2})\.?\s*$/); return m && UFS.includes(m[1].toUpperCase()) ? m[1].toUpperCase() : ''; };
+const regVenda = () => regioes().find(r => r.id === ui.regVenda) || null;            // região escolhida em "Catálogo e preços"
+const pctVenda = () => (regVenda() || {}).pct || 0;   // o catálogo não traz preços: zero é "ainda sem preço"
 const totalPedido = p => p.itens.reduce((s, i) => s + i.qtd * i.preco, 0);
 const novoPedidoVazio = () => ({ cliente: { nome: '', doc: '', cidade: '' }, itens: [], obs: '', comprovante: null, forma: 'pix', dias: [] });
 
@@ -649,7 +657,7 @@ function renderApp() {
   const u = eu(), app = $('#app');
   if (!u) { app.innerHTML = vLogin(); $('.login-art').style.backgroundImage = `url(${IMG.cover})`; return; }
   const nav = NAV[u.papel] || NAV.vendedor; if (!nav.find(n => n[0] === ui.view)) ui.view = nav[0][0];
-  const views = { produtos: vProdutos, categorias: vCategorias, conteudo: vConteudo, catalogo: vCatalogo, lojas: vLojas, loja: vLoja, carrinho: vCarrinho, 'novo-pedido': vNovoPedido, orcamentos: vOrcamentos, pedidos: vPedidos, financeiro: vFinanceiro, usuarios: vUsuarios, galeria: vGaleria, rh: vRH, 'rh-agenda': vAgendaRH, 'rh-equipe': vEquipeRH, avisos: vAvisos, ligacoes: vLigacoes, clientes: vClientes, 'rel-lig': vRelLig };
+  const views = { produtos: vProdutos, categorias: vCategorias, conteudo: vConteudo, catalogo: vCatalogo, regioes: vRegioes, lojas: vLojas, loja: vLoja, carrinho: vCarrinho, 'novo-pedido': vNovoPedido, orcamentos: vOrcamentos, pedidos: vPedidos, financeiro: vFinanceiro, usuarios: vUsuarios, galeria: vGaleria, rh: vRH, 'rh-agenda': vAgendaRH, 'rh-equipe': vEquipeRH, avisos: vAvisos, ligacoes: vLigacoes, clientes: vClientes, 'rel-lig': vRelLig };
   const selo = id => { const n = id === 'carrinho' ? qtdCarrinho() : (id === 'pedidos' || id === 'financeiro') && ehFin(u) ?  state.pedidos.filter(p => id === 'financeiro' ? ehBoleto(p) && paraConferir(p) : paraConferir(p)).length : 0; return n ? `<span class="badge" aria-label="${n} ${id === 'carrinho' ? 'no carrinho' : id === 'financeiro' ? 'boletos para aprovar' : 'com pagamento para conferir'}">${n}</span>` : ''; };
   app.innerHTML = `<div class="shell">
     <aside class="side">
@@ -815,13 +823,18 @@ function vCatalogo(u) {
   const ff = ui.ffVenda || (ui.ffVenda = { bocas: '', perfil: '' }), achados = filtrarFogao(achados0, ff);
   const gs = new Set(achados.map(p => p.grupo).filter(Boolean)), lista = todos.filter(p => achados.includes(p) || gs.has(p.grupo));   // achou uma grelha, mostra o fogão com as duas
   const ms = modelos(lista); let sub = '';
-  return `<h1>${u.papel === 'admin' ? 'Tabela de preços' : 'Catálogo e preços'}</h1><p class="sub">Tabela de preços JCN de julho de 2026. Abra um produto para ver a ficha; nos fogões com duas grelhas, a escolha entre ferro fundido e aço carbono aparece ali, junto com o forno, que é opcional.</p>
+  if (ui.regVenda && !regVenda()) ui.regVenda = '';
+  const rg = regVenda(), pv = v => comPct(v, pctVenda()), comReg = regioes().length && !repCat();
+  return `<h1>${u.papel === 'admin' ? 'Tabela de preços' : 'Catálogo e preços'}</h1><p class="sub">Tabela de preços JCN de julho de 2026${comReg ? ', com o acréscimo da região escolhida' : ''}. Abra um produto para ver a ficha; nos fogões com duas grelhas, a escolha entre ferro fundido e aço carbono aparece ali, junto com o forno, que é opcional.</p>
   ${chipsCats(cats, ui.catVenda, 'cat-venda')}
   <div class="bar">
-    <label class="sr" for="bv">Buscar</label><input id="bv" class="inp" style="width:min(16rem,100%)" type="search" placeholder="Buscar por nome ou código" data-chg="busca-venda" value="${esc(ui.buscaVenda || '')}"></div>
+    <label class="sr" for="bv">Buscar</label><input id="bv" class="inp" style="width:min(16rem,100%)" type="search" placeholder="Buscar por nome ou código" data-chg="busca-venda" value="${esc(ui.buscaVenda || '')}">
+    ${comReg ? `<label class="sr" for="regVenda">Preços para a região</label><select id="regVenda" class="inp" style="width:auto;max-width:100%" data-chg="reg-venda">
+      <option value="">Preço padrão (tabela, sem acréscimo)</option>${regioes().map(r => `<option value="${esc(r.id)}" ${rg && rg.id === r.id ? 'selected' : ''}>${esc(r.nome)} (${pctTxt(r.pct)})${r.ufs.length ? ' · ' + esc(r.ufs.join(', ')) : ''}</option>`).join('')}</select>` : ''}</div>
+  ${rg ? `<p class="note" style="margin:-4px 0 10px">Preços para <b>${esc(rg.nome)}</b>: tabela ${pctTxt(rg.pct)}.</p>` : ''}
   ${chipsFogao(achados0, ff, 'ff-venda')}
   <p class="note" style="margin:-4px 0 12px">${ms.length} ${ms.length === 1 ? 'produto' : 'produtos'}, ${lista.length} ${lista.length === 1 ? 'código' : 'códigos'}.</p>
-  ${ms.length ? `<div class="cards">${ms.map(g => { const p = g[0], varias = g.length > 1, ids = g.map(x => x.id).join(','), com = g.map(x => x.preco).filter(v => v > 0), fo = com.length && fornosDe(p, 'venda', u).length;
+  ${ms.length ? `<div class="cards">${ms.map(g => { const p = g[0], varias = g.length > 1, ids = g.map(x => x.id).join(','), com = g.map(x => pv(x.preco)).filter(v => v > 0), fo = com.length && fornosDe(p, 'venda', u).length;
     let titulo = '';                                                   // com a categoria filtrada, os subgrupos da tabela viram títulos
     if (ui.catVenda && !q && (p.sub || '') !== sub) { sub = p.sub || ''; if (sub) titulo = `<h2 class="subh">${esc(sub)}</h2>`; }
     return titulo + `<div class="card"><button class="ph" data-act="ficha" data-ids="${esc(ids)}" data-ctx="venda" aria-label="Abrir ${esc(p.nome)}">${fotoDe(p)}</button>
@@ -832,10 +845,34 @@ function vCatalogo(u) {
              : `<button class="btn ghost sm" data-act="add-ao-pedido" data-id="${esc(p.id)}" ${p.preco > 0 ? '' : 'disabled'}>${p.preco > 0 ? 'Adicionar ao orçamento' : 'Sem preço na tabela'}</button>`}</div>`; }).join('')}</div>`
   : `<div class="empty">Nenhum produto com este filtro.</div>`}`;
 }
+/* ---------- administração: acréscimo por região (estado) ---------- */
+function vRegioes() {
+  const ed = ui.regEd || (ui.regEd = regioes().map(r => ({ id: r.id, nome: r.nome, pct: r.pct, ufs: r.ufs.join(', ') })));
+  const usados = new Set(ed.flatMap(r => String(r.ufs).toUpperCase().split(/[^A-Z]+/).filter(Boolean))), sem = UFS.filter(u => !usados.has(u));
+  const z = state.catalogo.produtos.find(p => p.ativo && p.preco > 0 && p.cat !== 'colors') || state.catalogo.produtos.find(p => p.preco > 0), loja = state.conteudo.loja || {};
+  return `<h1>Preços por região</h1><p class="sub">Cada produto tem um preço só, o da Tabela de preços (preço padrão). Cada região soma a sua porcentagem a esse preço.
+    No orçamento, o preço sugerido segue o estado do cliente. Em "Catálogo e preços", o vendedor escolhe a região para ver os preços dela.</p>
+  ${ui.regAviso ? `<p class="err" role="alert">${esc(ui.regAviso)}</p>` : ''}
+  <div class="panel"><div class="tbl-wrap"><table class="tbl" id="tblRegioes" style="min-width:640px"><thead><tr><th style="width:26%">Região</th><th style="width:8.5rem">Acréscimo (%)</th><th style="width:38%">Estados (siglas)</th><th class="num">${z ? 'Exemplo' : ''}</th><th></th></tr></thead><tbody>
+    ${ed.map((r, i) => `<tr><td><input class="inp" style="width:100%" aria-label="Nome da região ${i + 1}" data-reg="nome" data-i="${i}" value="${esc(r.nome)}"></td>
+      <td><input class="inp" style="width:100%" type="number" step="0.5" min="-90" max="500" inputmode="decimal" aria-label="Acréscimo da região ${i + 1}" data-reg="pct" data-i="${i}" value="${esc(r.pct)}"></td>
+      <td><input class="inp" style="width:100%" aria-label="Estados da região ${i + 1}" placeholder="Ex.: MG, RJ, ES (em branco: só para escolher no catálogo)" data-reg="ufs" data-i="${i}" value="${esc(r.ufs)}"></td>
+      <td class="num note">${z ? brl(comPct(z.preco, +r.pct || 0)) : ''}</td>
+      <td><button class="btn ghost sm" data-act="reg-rem" data-i="${i}" aria-label="Tirar a região ${i + 1}">×</button></td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="note" style="margin:10px 0 0">${sem.length ? `Estados sem região (pagam o preço padrão): <b>${sem.join(', ')}</b>.` : 'Todos os estados estão em uma região.'}
+      Use número negativo para desconto (ex.: -5 para colaborador).${z ? ` Exemplo: ${esc(z.nome)}, ${brl(z.preco)} na tabela.` : ''}</p>
+    <div class="bar" style="margin:12px 0 0"><button class="btn ghost sm" data-act="reg-add">Adicionar região</button><span style="flex:1"></span>
+      <button class="btn ghost" data-act="reg-desfazer">Desfazer mudanças</button><button class="btn" data-act="reg-salvar">Salvar regiões</button></div></div>
+  <div class="panel"><h2>Loja do site e contas de e-commerce</h2><p class="note" style="margin:0">A loja do site (consumidor final) usa a tabela ${loja.acrescimo == null ? '' : '<b>' + pctTxt(Number(loja.acrescimo) || 0) + '</b>'}, em Site e galeria. As lojas de e-commerce têm valores próprios, em Contas e-commerce; a região não muda esses valores.</p></div>`;
+}
+function lerRegioes() {                                               // o que está nos campos, para gravar ou redesenhar sem perder a digitação
+  document.querySelectorAll('[data-reg]').forEach(t => { const r = ui.regEd[+t.dataset.i]; if (r) r[t.dataset.reg] = t.value; });
+}
 /* Ficha do produto: aparece ao abrir um cartão. Se o fogão tem as duas grelhas, é aqui que se escolhe. */
 function fichaOpcoes(dr, u) {                                          // variantes que quem abriu pode comprar, pelo preço que vale para essa pessoa
   const lib = dr.ctx === 'loja' ? (u.liberados || {}) : null, site = dr.ctx === 'site';      // no site: só o que tem preço, pela tabela + acréscimo
-  return dr.ids.map(prod).filter(p => p && p.ativo && (!lib || lib[p.id] > 0) && (!site || (precoSite(p) > 0 && (cat(p.cat) || {}).ativa))).map(p => ({ p, preco: lib ? lib[p.id] : site ? precoSite(p) : p.preco }));
+  return dr.ids.map(prod).filter(p => p && p.ativo && (!lib || lib[p.id] > 0) && (!site || (precoSite(p) > 0 && (cat(p.cat) || {}).ativa))).map(p => ({ p, preco: lib ? lib[p.id] : site ? precoSite(p) : comPct(p.preco, pctVenda()) }));
 }
 function dFicha(dr, u) {
   const ops = fichaOpcoes(dr, u);
@@ -1070,7 +1107,7 @@ function porNoPedido(id, q) {                                         // "Adicio
   const d = ui.orcEd && !ui.orcEd.pedido_id ? ui.orcEd : (ui.orcEd = novoOrcEd());
   d.itens = d.itens.filter(i => i.produto_id || (i.descricao || '').trim());
   const ja = d.itens.find(i => i.produto_id === id);
-  if (ja) ja.quantidade = Math.min(9999, (+ja.quantidade || 0) + q); else d.itens.push({ produto_id: p.id, descricao: rotulo(p), codigo: p.codigo || '', quantidade: q, preco_unit: p.preco || 0 });
+  if (ja) ja.quantidade = Math.min(9999, (+ja.quantidade || 0) + q); else d.itens.push({ produto_id: p.id, descricao: rotulo(p), codigo: p.codigo || '', quantidade: q, preco_unit: comPct(p.preco, pctOrc(d, 'oe')) });
 }
 const pedidoAberto = () => ui.drawer && state.pedidos.find(p => p.id === ui.drawer.id);
 const acts = {
@@ -1157,6 +1194,26 @@ const acts = {
   },
   'remover-linha': () => { const id = ui.drawer.draft.id; state.conteudo.linhas = state.conteudo.linhas.filter(l => l.id !== id); salvar('conteudo'); fecharDrawer(); renderApp(); toast('Linha removida.'); },
   'gal-rem': e => { state.conteudo.galeria.splice(+e.dataset.i, 1); salvar('conteudo'); renderApp(); },
+  // preços por região (administração)
+  'reg-add': () => { lerRegioes(); ui.regEd.push({ id: '', nome: '', pct: 0, ufs: '' }); ui.regAviso = ''; renderApp(); const ins = document.querySelectorAll('[data-reg=nome]'); if (ins.length) ins[ins.length - 1].focus(); },
+  'reg-rem': e => { lerRegioes(); ui.regEd.splice(+e.dataset.i, 1); ui.regAviso = ''; renderApp(); },
+  'reg-desfazer': () => { ui.regEd = null; ui.regAviso = ''; renderApp(); },
+  'reg-salvar': async () => {
+    if (eu().papel !== 'admin' || ui.ocupado) return; lerRegioes();
+    const lista = ui.regEd.map(r => ({ id: r.id, nome: String(r.nome).trim(), pct: Math.round(parseFloat(String(r.pct).replace(',', '.')) * 100) / 100, ufs: [...new Set(String(r.ufs).toUpperCase().split(/[^A-Z]+/).filter(Boolean))] }));
+    const visto = {}; let erro = '';
+    for (const r of lista) {
+      if (!r.nome) { erro = 'Dê um nome para cada região.'; break; }
+      if (!isFinite(r.pct) || r.pct < -90 || r.pct > 500) { erro = `Confira a porcentagem de "${r.nome}".`; break; }
+      const errada = r.ufs.find(u => !UFS.includes(u)); if (errada) { erro = `"${errada}" não é um estado. Use a sigla, como SP ou MG.`; break; }
+      const dupla = r.ufs.find(u => visto[u]); if (dupla) { erro = `O estado ${dupla} está em "${visto[dupla]}" e em "${r.nome}". Deixe em uma só.`; break; }
+      r.ufs.forEach(u => { visto[u] = r.nome; });
+    }
+    if (erro) { ui.regAviso = erro; return renderApp(); }
+    ui.ocupado = true;
+    try { await API.salvarRegioes(lista); ui.regEd = null; ui.regAviso = ''; renderApp(); toast('Regiões salvas. Os orçamentos novos já usam estes valores.'); }
+    catch (err) { ui.regAviso = msgErro(err); renderApp(); } finally { ui.ocupado = false; }
+  },
   // catálogo e pedido
   'add-ao-pedido': e => {
     if (!(prod(e.dataset.id).preco > 0)) return toast('Este produto ainda não tem preço na tabela.');
@@ -1284,6 +1341,7 @@ const chgs = {
   'item-prod': e => { ui.pedido.itens[+e.dataset.i].produto = e.value; renderApp(); },
   'item-qtd': e => { ui.pedido.itens[+e.dataset.i].qtd = Math.max(1, parseInt(e.value, 10) || 1); renderApp(); },
   'busca-venda': e => { ui.buscaVenda = e.value; renderApp(); },
+  'reg-venda': e => { ui.regVenda = e.value; renderApp(); },
   'ficha-qtd': e => { ui.drawer.qtd = Math.min(999, Math.max(1, parseInt(e.value, 10) || 1)); e.value = ui.drawer.qtd; }
 };
 const ehPDF = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
@@ -2265,7 +2323,7 @@ document.addEventListener('input', ev => {
   if (t.dataset && t.dataset.pd && ui.drawer && ui.drawer.draft) ui.drawer.draft[t.dataset.pd] = t.value;
   if (t.id === 'pcBusca') { ui.pcF.busca = t.value; clearTimeout(tPc); tPc = setTimeout(() => { renderApp(); const i = $('#pcBusca'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 300); }
 });
-document.addEventListener('change', ev => { const t = ev.target; if (t.dataset && t.dataset.lg && ui.lig) ui.lig[t.dataset.lg] = t.value; if (t.dataset && t.dataset.pd && ui.drawer && ui.drawer.draft) ui.drawer.draft[t.dataset.pd] = t.value; });
+document.addEventListener('change', ev => { const t = ev.target; if (t.dataset && t.dataset.lg && ui.lig) { ui.lig[t.dataset.lg] = t.value; if (t.dataset.lg === 'uf' && ui.lig.orc && regioes().length) regiaoNaTela(ui.lig.orc, 'lig'); } if (t.dataset && t.dataset.pd && ui.drawer && ui.drawer.draft) ui.drawer.draft[t.dataset.pd] = t.value; });
 
 /* ---------- Ficha do candidato ("Trabalhe conosco" e a ficha do RH) ----------
    Uma definição só para o formulário da página inicial (em etapas) e para a ficha que o RH abre e completa.
@@ -3012,6 +3070,25 @@ const rascunhoOrc = o => ({ id: o.id, numero: o.numero, prospect_id: o.prospect_
 const chipOrc = k => chip(SIT_ORC[k] || [k, '']);
 const orcDraft = onde => onde === 'oe' ? ui.orcEd : onde === 'ped' ? ui.pedido : onde === 'lig' ? ui.lig && ui.lig.orc : ui.drawer && ui.drawer.tipo === 'orcamento' ? ui.drawer.draft : null;
 const redesenharOrc = onde => onde === 'lig' || onde === 'ped' || onde === 'oe' ? renderApp() : renderDrawer();
+// região do orçamento: pelo estado do cliente (na ligação, o estado digitado; no orçamento completo, a cidade "Cidade/UF").
+// Sem estado, vale a região escolhida em "Catálogo e preços". Representante com produtos escolhidos: os valores dele, sem acréscimo.
+const ufOrc = (d, onde) => onde === 'lig' ? String((ui.lig || {}).uf || '').trim().toUpperCase() : (d.cliente && ufDeCidade(d.cliente.cidade)) || ((d.cliente ? null : prospectDe(d.prospect_id)) || {}).uf || '';
+const regOrc = (d, onde) => { const uf = ufOrc(d, onde); return uf ? regiaoDaUF(uf) : regVenda(); };
+const pctOrc = (d, onde) => onde === 'ped' || repCat() ? 0 : (regOrc(d, onde) || {}).pct || 0;
+function notaRegiao(d, onde, so) {
+  if (onde === 'ped' || repCat() || !regioes().length) return '';
+  const uf = ufOrc(d, onde), r = regOrc(d, onde), pct = pctOrc(d, onde);
+  const fora = d.itens.filter(i => i.produto_id && prod(i.produto_id) && prod(i.produto_id).preco > 0 && Math.abs((+i.preco_unit || 0) - comPct(prod(i.produto_id).preco, pct)) > 0.004);
+  return `<p class="note orc-reg" data-onde="${onde}" style="margin:0 0 10px">${uf ? `Cliente de <b>${esc(uf)}</b>: ` : 'Cliente sem estado: '}${r ? `preços da região <b>${esc(r.nome)}</b> (tabela ${pctTxt(r.pct)}).` : 'preço padrão da tabela.'}
+    ${!uf && onde !== 'lig' ? ' Coloque a cidade como "Cidade/UF" para usar a região do cliente.' : ''}
+    ${fora.length && !so ? ` <button class="linkbtn" data-act="orc-reg-aplicar" data-onde="${onde}">Atualizar ${fora.length === 1 ? 'o preço de 1 item' : `os preços de ${fora.length} itens`} para esta região</button>` : ''}</p>`;
+}
+// o estado do cliente mudou: refaz só o aviso da região e, se a pessoa não estiver nele, o quadro de produtos (sem tirar o foco de quem digita)
+function regiaoNaTela(d, onde) {
+  const so = !podeOrc(d, eu()), n = document.querySelector(`.orc-reg[data-onde="${onde}"]`), x = document.createElement('div');
+  if (n) { x.innerHTML = notaRegiao(d, onde, so); n.replaceWith(...x.childNodes); }
+  setTimeout(() => { const m = document.getElementById(`mont-${onde}`); if (m && !so && !m.contains(document.activeElement)) { x.innerHTML = montador(d, onde); m.replaceWith(...x.childNodes); } }, 0);   // depois do foco ir para o próximo campo
+}
 const resumoItens = o => (o.itens || []).map(i => `${i.quantidade}× ${i.descricao}`).join(', ');
 function avisoOrc() {
   return crm().orcIndisponivel ? `<p class="note" style="margin:8px 0 0"><b>Falta um passo no banco para os orçamentos:</b> rode o arquivo <b>atualizacao-3.sql</b> no Supabase (SQL Editor, colar tudo, Run).</p>` : '';
@@ -3035,7 +3112,7 @@ function orcEditor(d, onde, so) {
       <button role="tab" aria-selected="${aba === 'itens'}" data-act="orc-aba" data-aba="itens" data-onde="${onde}">Itens do orçamento</button>
       <button role="tab" aria-selected="${aba === 'motivo'}" data-act="orc-aba" data-aba="motivo" data-onde="${onde}">Por que não fechou${d.situacao === 'nao_concluido' ? ' •' : ''}</button></div>
     ${aba === 'itens' ? `${itensV.length ? `<div class="orc-itens">${linhas}</div>` : `<p class="note" style="margin:0 0 8px">Nenhum item ainda. Escolha os produtos abaixo.</p>`}
-      ${so ? '' : montador(d, onde)}
+      ${notaRegiao(d, onde, so)}${so ? '' : montador(d, onde)}
       <p class="orc-total">Total <b id="${id('orcTotal')}">${brl(totalOrc(d))}</b></p>
       <div class="grid2"><label class="field"><span>Válido até</span><input type="date" data-oe="validade" data-onde="${onde}" value="${esc(d.validade)}" ${dis}></label>
         <label class="field"><span>Situação</span><select data-oe="situacao" data-onde="${onde}" ${dis}>${Object.entries(SIT_ORC).filter(([k]) => k !== 'concluido' || sit === 'concluido').map(([k, [t]]) => `<option value="${k}" ${k === sit ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
@@ -3048,19 +3125,19 @@ function orcEditor(d, onde, so) {
 /* montador do orçamento: escolhe o produto com cliques, depois a grelha (obrigatória) e o forno (opcional) */
 function montador(d, onde) {
   const k = d.pick || (d.pick = { cat: 'colors', busca: '', modelo: '', sel: '', forno: '', qtd: 1 });
-  const ativos = vendaveis(), u = eu();
+  const ativos = vendaveis(), u = eu(), pct = pctOrc(d, onde), pv = v => comPct(v, pct);
   const de = (a, x) => `data-act="${a}" data-onde="${onde}"${x || ''}`;
   if (k.modelo) {
     const g = modelos(ativos).find(m => m.some(p => p.id === k.modelo)) || [], p0 = g[0];
     if (!p0) { k.modelo = ''; return montador(d, onde); }
     if (g.length === 1) k.sel = p0.id;
-    const at = g.find(p => p.id === k.sel), p = at || p0, fs = fornosDe(p, 'venda', u), fa = fs.find(f => f.p.id === k.forno);
+    const at = g.find(p => p.id === k.sel), p = at || p0, fs = fornosDe(p, 'base', u).map(f => ({ ...f, preco: pv(f.preco) })), fa = fs.find(f => f.p.id === k.forno);
     if (!fa) k.forno = '';
-    const tot = at ? (at.preco + (fa ? fa.preco : 0)) * (k.qtd || 1) : 0;
+    const tot = at ? (pv(at.preco) + (fa ? fa.preco : 0)) * (k.qtd || 1) : 0;
     return `<div class="mont" id="mont-${onde}"><div class="mont-top"><button class="linkbtn" ${de('pk-voltar')}>← Voltar aos produtos</button></div>
       <div class="mont-sel"><div class="ph">${fotoDe(p, p.nome)}</div><div><h4>${esc(p.nome)}</h4>
-        ${g.length > 1 ? `<p class="leg">1. Escolha a grelha <span class="opc obr">obrigatória</span></p><div class="pk-ops">${g.map(x => `<button class="pk-op${x.id === k.sel ? ' sel' : ''}" ${de('pk-grelha', ` data-id="${esc(x.id)}"`)} aria-pressed="${x.id === k.sel}"><b>${esc(GRELHAS[x.grelha] || detalhe(x))}</b><small>${esc(x.codigo || '')}</small><span>${precoTxt(x.preco)}</span></button>`).join('')}</div>`
-          : `<p class="leg">${grelhaDe(p) ? `Grelha: <b>${esc(grelhaDe(p))}</b> (única deste modelo)` : esc(detalhe(p) || '')} · ${esc(p.codigo || '')} · <b>${precoTxt(p.preco)}</b></p>`}
+        ${g.length > 1 ? `<p class="leg">1. Escolha a grelha <span class="opc obr">obrigatória</span></p><div class="pk-ops">${g.map(x => `<button class="pk-op${x.id === k.sel ? ' sel' : ''}" ${de('pk-grelha', ` data-id="${esc(x.id)}"`)} aria-pressed="${x.id === k.sel}"><b>${esc(GRELHAS[x.grelha] || detalhe(x))}</b><small>${esc(x.codigo || '')}</small><span>${precoTxt(pv(x.preco))}</span></button>`).join('')}</div>`
+          : `<p class="leg">${grelhaDe(p) ? `Grelha: <b>${esc(grelhaDe(p))}</b> (única deste modelo)` : esc(detalhe(p) || '')} · ${esc(p.codigo || '')} · <b>${precoTxt(pv(p.preco))}</b></p>`}
         ${fs.length ? `<p class="leg">${g.length > 1 ? '2. ' : ''}Forno <span class="opc">opcional</span></p><div class="pk-ops">
           <button class="pk-op${fa ? '' : ' sel'}" ${de('pk-forno', ' data-id=""')} aria-pressed="${!fa}"><b>Sem forno</b></button>
           ${fs.map(f => `<button class="pk-op${f === fa ? ' sel' : ''}" ${de('pk-forno', ` data-id="${esc(f.p.id)}"`)} aria-pressed="${f === fa}"><b>${esc(nomeForno(f.p, true))}</b><small>${esc(f.p.codigo || '')}</small><span>+ ${brl(f.preco)}</span></button>`).join('')}</div>`
@@ -3077,7 +3154,7 @@ function montador(d, onde) {
       ${onde === 'ped' ? '' : `<button class="btn ghost sm" ${de('pk-livre')}>Item avulso (escrever)</button>`}</div>
     ${q ? '' : `<div class="pk-cats">${cats.map(c => `<button class="chip${c.id === k.cat ? ' on' : ''}" ${de('pk-cat', ` data-id="${esc(c.id)}"`)}>${esc(c.nome)}</button>`).join('')}</div>`}
     ${chipsFogao(base, k, 'pk-ff', ` data-onde="${onde}"`)}
-    <div class="pk-grid">${lista.slice(0, 60).map(g => { const p = g[0], mn = Math.min(...g.map(x => x.preco > 0 ? x.preco : Infinity)), fo = g.some(x => (x.fornos || []).length);
+    <div class="pk-grid">${lista.slice(0, 60).map(g => { const p = g[0], mn = Math.min(...g.map(x => x.preco > 0 ? pv(x.preco) : Infinity)), fo = g.some(x => (x.fornos || []).length);
       return `<button class="pk-card" ${de('pk-modelo', ` data-id="${esc(p.id)}"`)}><span class="ph">${fotoDe(p, '')}</span><b>${esc(p.cat === 'colors' ? `${p.nome} (${p.cor})` : p.nome)}</b>
         <small>${esc(g.map(x => x.codigo).filter(Boolean).join(' · '))}</small><span class="pk-pr">${isFinite(mn) ? (g.length > 1 ? 'a partir de ' : '') + brl(mn) : 'Preço a definir'}${g.length > 1 ? ' · 2 grelhas' : ''}${fo ? ' · forno opcional' : ''}</span></button>`; }).join('') || '<p class="note">Nenhum produto encontrado.</p>'}</div></div>`;
 }
@@ -3170,6 +3247,8 @@ Object.assign(acts, {
   'orc-novo': e => { ui.drawer = { tipo: 'orcamento', draft: novoOrc(e.dataset.id) }; renderDrawer(); },
   'abrir-orc': e => { const o = orcDe(e.dataset.id); if (!o) return; ui.drawer = { tipo: 'orcamento', draft: rascunhoOrc(o) }; renderDrawer(); },
   'orc-f': e => { ui.orcF = e.dataset.f; renderApp(); },
+  'orc-reg-aplicar': e => { const onde = e.dataset.onde, d = orcDraft(onde); if (!d) return; const pct = pctOrc(d, onde);
+    d.itens.forEach(i => { const p = i.produto_id && prod(i.produto_id); if (p && p.preco > 0) i.preco_unit = comPct(p.preco, pct); }); redesenharOrc(onde); toast('Preços atualizados para a região do cliente.'); },
   'orc-salvar': async () => {
     const dr = ui.drawer, d = dr.draft, u = eu(); if (!podeOrc(d, u) || ui.ocupado) return;
     const m = problemaOrc(d); if (m) { dr.erro = m; if (/motivo/.test(m)) d.aba = 'motivo'; return renderDrawer(); }
@@ -3206,7 +3285,8 @@ Object.assign(acts, {
       renderApp(); return toast(`${q} × ${rotulo(p)}${f ? ' + forno' : ''} no pedido.`);
     }
     d.itens = d.itens.filter(i => i.produto_id || (i.descricao || '').trim());
-    const por = (x) => { const ja = d.itens.find(i => i.produto_id === x.id); if (ja) ja.quantidade = (+ja.quantidade || 0) + q; else d.itens.push({ produto_id: x.id, descricao: rotulo(x), codigo: x.codigo || '', quantidade: q, preco_unit: x.preco || 0 }); };
+    const pct = pctOrc(d, e.dataset.onde);
+    const por = (x) => { const ja = d.itens.find(i => i.produto_id === x.id); if (ja) ja.quantidade = (+ja.quantidade || 0) + q; else d.itens.push({ produto_id: x.id, descricao: rotulo(x), codigo: x.codigo || '', quantidade: q, preco_unit: comPct(x.preco, pct) }); };
     por(p); if (f) por(f);
     Object.assign(k, { modelo: '', sel: '', forno: '', qtd: 1 });
     redesenharOrc(e.dataset.onde); toast(`${q} × ${rotulo(p)}${f ? ' + forno' : ''} no orçamento.`);
@@ -3230,7 +3310,7 @@ function campoOrc(t, final) {
   if (k === 'produto_id') {
     if (!final) return;
     if (t.value === '__livre') Object.assign(it, { produto_id: '', descricao: '', codigo: '', livre: true });
-    else { const p = prod(t.value); Object.assign(it, p ? { produto_id: p.id, descricao: rotulo(p), codigo: p.codigo || '', preco_unit: p.preco || 0, livre: false } : itemVazio()); }
+    else { const p = prod(t.value); Object.assign(it, p ? { produto_id: p.id, descricao: rotulo(p), codigo: p.codigo || '', preco_unit: comPct(p.preco, pctOrc(d, onde)), livre: false } : itemVazio()); }
     return redesenharOrc(onde);
   }
   it[k] = k === 'descricao' ? t.value : t.value === '' ? '' : Number(t.value);
@@ -3491,6 +3571,7 @@ document.addEventListener('input', ev => {
 document.addEventListener('change', ev => {
   const t = ev.target, d = ui.orcEd; if (!t.dataset) return;
   if (d && t.dataset.ox) d[t.dataset.ox] = t.value;
+  if (d && t.dataset.oc === 'cidade' && regioes().length) regiaoNaTela(d, 'oe');      // outra cidade/UF: a região do orçamento pode mudar
   if (t.dataset.emp && eu() && eu().papel === 'admin') { state.conteudo.empresa = { ...empresa(), [t.dataset.emp]: t.value.trim() }; salvar('conteudo'); toast('Dados da empresa salvos.'); }
 });
 
@@ -3550,6 +3631,8 @@ async function carregarCatalogo() {
   // representante com produtos escolhidos pela administração: só esses, pelos valores dele (sem nenhum, a tabela inteira)
   const libRep = papelAtual() === 'representante' ? await selTudo('catalogo_loja', 'select=produto_id,preco&order=produto_id.asc').catch(() => []) : [];
   const rep = new Map(libRep.map(x => [x.produto_id, Number(x.preco)])); state.repCat = rep.size > 0;
+  // acréscimo por região (estado): tabela + a % da região; sem a atualização 13 no banco, fica só a tabela
+  state.regioes = interno ? (await SB.sel('regioes_preco', 'select=*&order=ordem.asc,nome.asc').catch(() => [])).map(r => ({ id: r.id, nome: r.nome, pct: Number(r.percentual) || 0, ufs: r.ufs || [], ordem: r.ordem })) : [];
   const catDe = new Map(cats.map(c => [c.id, CAT_ID[c.slug] || c.slug]));
   const preco = new Map(precos.map(x => [x.produto_id, Number(x.valor)])), vitr = new Map(vit.map(x => [x.produto_id, Number(x.preco)]));
   const fotosDe = {}, fornosDe2 = {};
@@ -3943,6 +4026,13 @@ const NUCLEO = {
   async salvarProspect(id, campos) { const r = await SB.upd('prospects', { id }, campos); if (!r.length) throw new Error('Você não tem permissão para alterar este cadastro.'); await carregarCRM(); },
   async apagarLigacao(id) { await SB.del('ligacoes', { id }); await carregarCRM(); },
   async apagarProspect(id) { await SB.del('prospects', { id }); await carregarCRM(); },
+  async salvarRegioes(lista) {                                       // administração: grava as regiões da tela (apaga as que saíram)
+    const antes = state.regioes || [], fica = new Set(lista.filter(r => r.id).map(r => r.id));
+    for (const r of antes) if (!fica.has(r.id)) await SB.del('regioes_preco', { id: r.id });
+    for (const r of lista) { const a = antes.find(x => x.id === r.id); if (a && a.ufs.some(u => !r.ufs.includes(u))) await SB.upd('regioes_preco', { id: r.id }, { ufs: a.ufs.filter(u => r.ufs.includes(u)) }); }   // primeiro tira os estados que mudam de região
+    for (const [i, r] of lista.entries()) { const v = { nome: r.nome, percentual: r.pct, ufs: r.ufs, ordem: i + 1 }; if (r.id) await SB.upd('regioes_preco', { id: r.id }, v); else await SB.ins('regioes_preco', [v]); }
+    state.regioes = (await SB.sel('regioes_preco', 'select=*&order=ordem.asc,nome.asc')).map(r => ({ id: r.id, nome: r.nome, pct: Number(r.percentual) || 0, ufs: r.ufs || [], ordem: r.ordem }));
+  },
   async salvarOrcamento(d) { const r = await SB.rpc('salvar_orcamento', { p: d }); await carregarCRM(); return r; },
   async fecharOrcamento(id, p) { const r = await SB.rpc('fechar_orcamento', { p_id: id, p }); await carregarPedidos(); return r; },
   async apagarOrcamento(id) { await SB.del('orcamentos', { id }); await carregarCRM(); },
