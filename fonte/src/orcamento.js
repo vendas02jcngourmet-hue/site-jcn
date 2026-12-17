@@ -37,7 +37,7 @@ function notaRegiao(d, onde, so) {
   const fora = d.itens.filter(i => i.produto_id && prod(i.produto_id) && prod(i.produto_id).preco > 0 && Math.abs((+i.preco_unit || 0) - comPct(prod(i.produto_id).preco, pct)) > 0.004);
   return `<div class="orc-reg" data-onde="${onde}" style="margin:0 0 12px">
     <label class="field" style="max-width:30rem"><span>Região do preço</span><select data-oreg="${onde}" ${so ? 'disabled' : ''}>
-      ${[PADRAO, ...regioes()].map(x => `<option value="${esc(x.id)}" ${x.id === r.id ? 'selected' : ''}>${esc(x.nome)}${x.id === PADRAO.id ? '' : ` (${pctTxt(x.pct)})${x.ufs.length ? ' · ' + esc(x.ufs.join(', ')) : ''}`}</option>`).join('')}</select></label>
+      ${[PADRAO, ...regioes()].map(x => `<option value="${esc(x.id)}" ${x.id === r.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></label>
     <p class="note" style="margin:4px 0 0">${uf ? `Cliente de <b>${esc(uf)}</b>${daUF.id === r.id ? ': região do estado dele.' : `: a região do estado é <b>${esc(daUF.nome)}</b>.`}` : 'Escolha a região, ou coloque a cidade como "Cidade/UF" para usar a do cliente.'}
       Ao trocar a região, os preços dos itens mudam junto.
       ${fora.length && !so ? ` <button class="linkbtn" data-act="orc-reg-aplicar" data-onde="${onde}">Atualizar ${fora.length === 1 ? 'o preço de 1 item' : `os preços de ${fora.length} itens`} para ${esc(r.nome)}</button>` : ''}</p></div>`;
