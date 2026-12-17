@@ -97,7 +97,7 @@ async function carregarContas() {
 function pedidoDe(r, itens, anexos, parcelas) {
   const comp = anexos.filter(a => a.tipo === 'comprovante_pix').sort((a, b) => a.enviado_em < b.enviado_em ? 1 : -1)[0];
   const e = r.entrega;
-  return { id: r.id, numero: Number(r.numero), criado: dataLocal(r.criado_em), origem: r.origem === 'interno' ? undefined : r.origem, vendedor: r.vendedor_id, acrescimo: r.acrescimo == null ? undefined : Number(r.acrescimo),
+  return { id: r.id, numero: Number(r.numero), criado: dataLocal(r.criado_em), origem: r.origem === 'interno' ? undefined : r.origem, vendedor: r.vendedor_id, acrescimo: r.acrescimo == null ? undefined : Number(r.acrescimo), desconto: Number(r.desconto_pct) || 0,
     cliente: { nome: r.cliente_nome, doc: r.cliente_doc || '', cidade: r.cliente_cidade || '', fone: r.cliente_telefone || '', email: r.cliente_email || '',
       endereco: e ? { cep: e.cep || '', rua: e.rua || '', numero: e.numero || '', compl: e.complemento || e.compl || '', bairro: e.bairro || '', cidade: e.cidade || '', uf: e.uf || '' } : undefined },
     itens: itens.map(i => ({ produto: i.produto_id, codigo: i.codigo || '', nome: i.descricao, qtd: i.quantidade, preco: Number(i.preco_unit) })), obs: r.observacoes || '',

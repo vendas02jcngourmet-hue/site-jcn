@@ -8,12 +8,21 @@ const MOTIVOS = { preco: 'Preço alto', frete: 'Frete caro', prazo: 'Prazo de en
 const orcs = () => crm().orcamentos || [];
 const orcDe = id => orcs().find(o => o.id === id);
 const orcsDe = pid => orcs().filter(o => o.prospect_id === pid);
-const totalOrc = o => (o.itens || []).reduce((s, i) => s + (Number(i.quantidade) || 0) * (Number(i.preco_unit) || 0), 0);
+// Desconto do PIX (atualização 15): 5% sobre o subtotal dos itens, avulsos inclusive (o frete não entra). O percentual fica gravado no orçamento:
+// o desconto não acumula e o orçamento antigo continua com o total que tinha até a condição ser trocada e salva de novo.
+const PIX_DESC = 5;
+const subtotalOrc = o => dinheiro((o.itens || []).reduce((s, i) => s + (Number(i.quantidade) || 0) * (Number(i.preco_unit) || 0), 0));
+const descPctOrc = o => Number(o.desconto_pct) > 0 ? PIX_DESC : 0;
+const descontoOrc = o => dinheiro(subtotalOrc(o) * descPctOrc(o) / 100);
+const totalOrc = o => dinheiro(subtotalOrc(o) - descontoOrc(o));
+const totaisOrc = (d, onde) => `<div class="orc-totais" id="orcTotais-${onde}">${descPctOrc(d) ? `<p class="orc-linha">Subtotal <b id="orcSubtotal-${onde}">${brl(subtotalOrc(d))}</b></p>
+    <p class="orc-linha orc-desc">Desconto PIX (${PIX_DESC}%) <b id="orcDesconto-${onde}">− ${brl(descontoOrc(d))}</b></p>` : ''}
+    <p class="orc-total">Total <b id="orcTotal-${onde}">${brl(totalOrc(d))}</b></p></div>`;
 const podeOrc = (o, u) => u && (u.papel === 'admin' || (['vendedor', 'representante'].includes(u.papel) && (!o.id || o.vendedor_id === u.id)));
 const itemVazio = () => ({ produto_id: '', descricao: '', codigo: '', quantidade: 1, preco_unit: 0 });
-const novoOrc = pid => ({ id: '', prospect_id: pid || '', situacao: 'aberto', validade: somaDias(hojeISO(), 7), obs: '', motivo: '', motivo_detalhe: '', itens: [], aba: 'itens' });
+const novoOrc = pid => ({ id: '', prospect_id: pid || '', desconto_pct: 0, situacao: 'aberto', validade: somaDias(hojeISO(), 7), obs: '', motivo: '', motivo_detalhe: '', itens: [], aba: 'itens' });
 const rascunhoOrc = o => ({ id: o.id, numero: o.numero, prospect_id: o.prospect_id, ligacao_id: o.ligacao_id, vendedor_id: o.vendedor_id, criado_em: o.criado_em, situacao: o.situacao, validade: o.validade || '', obs: o.obs || '',
-  regiao: tabelaDoRascunho(o),
+  regiao: tabelaDoRascunho(o), desconto_pct: Number(o.desconto_pct) || 0,
   motivo: o.motivo || '', motivo_detalhe: o.motivo_detalhe || '', itens: o.itens.length ? o.itens.map(i => ({ produto_id: i.produto_id || '', descricao: i.descricao, codigo: i.codigo || '', quantidade: i.quantidade, preco_unit: i.preco_unit, livre: !i.produto_id })) : [], aba: o.situacao === 'nao_concluido' ? 'motivo' : 'itens' });
 const chipOrc = k => chip(SIT_ORC[k] || [k, '']);
 const orcDraft = onde => onde === 'oe' ? ui.orcEd : onde === 'ped' ? ui.pedido : onde === 'lig' ? ui.lig && ui.lig.orc : ui.drawer && ui.drawer.tipo === 'orcamento' ? ui.drawer.draft : null;
@@ -70,7 +79,7 @@ function orcEditor(d, onde, so) {
       <button role="tab" aria-selected="${aba === 'motivo'}" data-act="orc-aba" data-aba="motivo" data-onde="${onde}">Por que não fechou${d.situacao === 'nao_concluido' ? ' •' : ''}</button></div>
     ${aba === 'itens' ? `${onde === 'oe' ? '' : notaRegiao(d, onde, so)}${itensV.length ? `<div class="orc-itens">${linhas}</div>` : `<p class="note" style="margin:0 0 8px">Nenhum item ainda. Escolha os produtos abaixo.</p>`}
       ${so ? '' : montador(d, onde)}
-      <p class="orc-total">Total <b id="${id('orcTotal')}">${brl(totalOrc(d))}</b></p>
+      ${totaisOrc(d, onde)}
       <div class="grid2"><label class="field"><span>Válido até</span><input type="date" data-oe="validade" data-onde="${onde}" value="${esc(d.validade)}" ${dis}></label>
         <label class="field"><span>Situação</span><select data-oe="situacao" data-onde="${onde}" ${dis}>${Object.entries(SIT_ORC).filter(([k]) => k !== 'concluido' || sit === 'concluido').map(([k, [t]]) => `<option value="${k}" ${k === sit ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
       <label class="field" style="margin-top:10px"><span>Observações do orçamento</span><textarea rows="2" data-oe="obs" data-onde="${onde}" ${dis}>${esc(d.obs)}</textarea></label>`
@@ -154,7 +163,7 @@ function dOrcamento(dr, u) {
 function textoOrc(d, p) {
   return [`Olá${p.comprador ? ', ' + p.comprador : ''}! Segue o orçamento nº ${d.numero} da JCN Gourmet:`, '']
     .concat(d.itens.filter(i => i.descricao).map(i => `• ${i.quantidade}× ${i.descricao}${i.codigo ? ' (' + i.codigo + ')' : ''}: ${brl(i.quantidade * i.preco_unit)}`))
-    .concat(['', `Total: ${brl(totalOrc(d))}`], d.validade ? [`Válido até ${dataBR(d.validade)}.`] : [], d.obs ? [d.obs] : []).join('\n');
+    .concat([''], descPctOrc(d) ? [`Subtotal: ${brl(subtotalOrc(d))}`, `Desconto PIX (${PIX_DESC}%): − ${brl(descontoOrc(d))}`] : [], [`Total: ${brl(totalOrc(d))}`], d.validade ? [`Válido até ${dataBR(d.validade)}.`] : [], d.obs ? [d.obs] : []).join('\n');
 }
 
 /* lista de orçamentos (tela de ligações e ficha da loja) */
@@ -274,7 +283,8 @@ function campoOrc(t, final) {
   }
   it[k] = k === 'descricao' ? t.value : t.value === '' ? '' : Number(t.value);
   const sub = t.closest('.orc-item') && t.closest('.orc-item').querySelector('.orc-sub'); if (sub) sub.textContent = brl((+it.quantidade || 0) * (+it.preco_unit || 0));
-  const tot = $(`#orcTotal-${onde}`); if (tot) tot.textContent = brl(totalOrc(d));
+  const tot = $(`#orcTotais-${onde}`); if (tot) tot.outerHTML = totaisOrc(d, onde);
+  if (onde === 'oe') planoNaTela(d);
 }
 document.addEventListener('input', ev => { const t = ev.target; if (t.dataset && (t.dataset.oe || t.dataset.oi)) campoOrc(t, false); });
 // região do preço escolhida no orçamento: os itens do cadastro passam para a tabela + a % dela

@@ -96,7 +96,9 @@ const pctTxt = n => (n > 0 ? '+' : n < 0 ? '−' : '') + String(Math.abs(n)).rep
 const ufDeCidade = t => { const m = String(t || '').trim().match(/(?:^|[\s\/,-])([A-Za-z]{2})\.?\s*$/); return m && UFS.includes(m[1].toUpperCase()) ? m[1].toUpperCase() : ''; };
 const regVenda = () => regioes().find(r => r.id === ui.regVenda) || null;            // região escolhida em "Catálogo e preços"
 const pctVenda = () => (regVenda() || {}).pct || 0;   // o catálogo não traz preços: zero é "ainda sem preço"
-const totalPedido = p => p.itens.reduce((s, i) => s + i.qtd * i.preco, 0);
+const subtotalPedido = p => dinheiro(p.itens.reduce((s, i) => s + i.qtd * i.preco, 0));
+const descontoPedido = p => p.desconto > 0 && (p.pagamento || {}).forma === 'pix' ? dinheiro(subtotalPedido(p) * p.desconto / 100) : 0;   // desconto do PIX que veio do orçamento
+const totalPedido = p => dinheiro(subtotalPedido(p) - descontoPedido(p));
 const novoPedidoVazio = () => ({ cliente: { nome: '', doc: '', cidade: '' }, itens: [], obs: '', comprovante: null, forma: 'pix', dias: [] });
 
 function abrirApp(portal) {
@@ -445,6 +447,7 @@ function dPedido(p, u) {
   ${canc ? `<div class="aviso-canc" role="status"><b>Pedido cancelado</b> em ${dataBR(canc.em)}${canc.por && user(canc.por) ? ' por ' + esc(user(canc.por).nome) : ''}.${canc.motivo ? ' Motivo: ' + esc(canc.motivo) + '.' : ''} Ele não entra nas contas do financeiro e não segue para a expedição.</div>` : ''}
   <div class="tbl-wrap" style="margin-bottom:16px"><table class="tbl" style="min-width:0"><thead><tr><th>Item</th><th class="num">Qtd.</th><th class="num">Unitário</th><th class="num">Subtotal</th></tr></thead><tbody>
     ${p.itens.map(i => `<tr><td>${esc(i.nome)}${i.codigo ? `<br><span class="note">${esc(i.codigo)}</span>` : ''}</td><td class="num">${i.qtd}</td><td class="num">${brl(i.preco)}</td><td class="num">${brl(i.qtd * i.preco)}</td></tr>`).join('')}
+    ${descontoPedido(p) ? `<tr><td colspan="3" class="num">Subtotal</td><td class="num">${brl(subtotalPedido(p))}</td></tr><tr><td colspan="3" class="num">Desconto PIX (${p.desconto}%)</td><td class="num">− ${brl(descontoPedido(p))}</td></tr>` : ''}
     <tr><td colspan="3" class="num"><b>Total</b></td><td class="num"><b>${brl(totalPedido(p))}</b></td></tr></tbody></table></div>
   ${p.obs ? `<p class="note">Observações: ${esc(p.obs)}</p>` : ''}
   ${bol ? `<div class="panel" id="painelBoleto"><h2>Boleto parcelado ${chip(BOLETO[pg.status])}</h2>

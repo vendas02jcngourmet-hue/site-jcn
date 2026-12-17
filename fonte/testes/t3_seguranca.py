@@ -3,6 +3,7 @@ import sys; sys.path.insert(0, '/home/claude/real/testes')
 from base import *
 import urllib.error, urllib.parse
 srv = subir()
+banco('delete from regioes_preco')        # sem acréscimo por região: aqui vale a tabela pura (a região tem o t27)
 K = 'sb_publishable_teste'
 def http(metodo, caminho, corpo=None, token=None, tipo='application/json', pref=None):
     h = {'apikey': K}

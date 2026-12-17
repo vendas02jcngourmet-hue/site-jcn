@@ -49,8 +49,8 @@ try:
     sel = lambda: pg.inner_text('.orc-reg .chip.on') if pg.locator('.orc-reg .chip.on').count() else ''
     nomes = pg.locator('#painelTabela .chip').all_inner_texts()
     ok('Padrão' not in ' '.join(nomes) and len(nomes) == 7, 'Tabela de Preço sem "Preço padrão": ' + ' | '.join(nomes))
-    ordem = pg.evaluate("[...document.querySelectorAll('.main .panel > h2')].map(h => h.textContent).slice(0, 3).join(' > ')")
-    ok(ordem == 'Cliente > Tabela de Preço > Produtos', 'ordem da tela: ' + ordem)
+    ordem = pg.evaluate("[...document.querySelectorAll('.main .panel > h2')].map(h => h.textContent).slice(0, 4).join(' > ')")
+    ok(ordem == 'Cliente > Tabela de Preço > Condições > Produtos', 'ordem da tela: ' + ordem)
     ok(sel() == '' and 'Selecione uma Tabela de Preço para visualizar os preços.' in pg.inner_text('.main'), 'orçamento novo: nenhuma tabela marcada e o aviso aparece')
     pg.fill('#mont-oe [data-pk=busca]', 'FF996'); W(700)
     ok('R$' not in pg.inner_text('#mont-oe'), 'sem tabela: os produtos aparecem sem preço')

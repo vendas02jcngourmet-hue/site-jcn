@@ -635,7 +635,9 @@ const pctTxt = n => (n > 0 ? '+' : n < 0 ? '−' : '') + String(Math.abs(n)).rep
 const ufDeCidade = t => { const m = String(t || '').trim().match(/(?:^|[\s\/,-])([A-Za-z]{2})\.?\s*$/); return m && UFS.includes(m[1].toUpperCase()) ? m[1].toUpperCase() : ''; };
 const regVenda = () => regioes().find(r => r.id === ui.regVenda) || null;            // região escolhida em "Catálogo e preços"
 const pctVenda = () => (regVenda() || {}).pct || 0;   // o catálogo não traz preços: zero é "ainda sem preço"
-const totalPedido = p => p.itens.reduce((s, i) => s + i.qtd * i.preco, 0);
+const subtotalPedido = p => dinheiro(p.itens.reduce((s, i) => s + i.qtd * i.preco, 0));
+const descontoPedido = p => p.desconto > 0 && (p.pagamento || {}).forma === 'pix' ? dinheiro(subtotalPedido(p) * p.desconto / 100) : 0;   // desconto do PIX que veio do orçamento
+const totalPedido = p => dinheiro(subtotalPedido(p) - descontoPedido(p));
 const novoPedidoVazio = () => ({ cliente: { nome: '', doc: '', cidade: '' }, itens: [], obs: '', comprovante: null, forma: 'pix', dias: [] });
 
 function abrirApp(portal) {
@@ -984,6 +986,7 @@ function dPedido(p, u) {
   ${canc ? `<div class="aviso-canc" role="status"><b>Pedido cancelado</b> em ${dataBR(canc.em)}${canc.por && user(canc.por) ? ' por ' + esc(user(canc.por).nome) : ''}.${canc.motivo ? ' Motivo: ' + esc(canc.motivo) + '.' : ''} Ele não entra nas contas do financeiro e não segue para a expedição.</div>` : ''}
   <div class="tbl-wrap" style="margin-bottom:16px"><table class="tbl" style="min-width:0"><thead><tr><th>Item</th><th class="num">Qtd.</th><th class="num">Unitário</th><th class="num">Subtotal</th></tr></thead><tbody>
     ${p.itens.map(i => `<tr><td>${esc(i.nome)}${i.codigo ? `<br><span class="note">${esc(i.codigo)}</span>` : ''}</td><td class="num">${i.qtd}</td><td class="num">${brl(i.preco)}</td><td class="num">${brl(i.qtd * i.preco)}</td></tr>`).join('')}
+    ${descontoPedido(p) ? `<tr><td colspan="3" class="num">Subtotal</td><td class="num">${brl(subtotalPedido(p))}</td></tr><tr><td colspan="3" class="num">Desconto PIX (${p.desconto}%)</td><td class="num">− ${brl(descontoPedido(p))}</td></tr>` : ''}
     <tr><td colspan="3" class="num"><b>Total</b></td><td class="num"><b>${brl(totalPedido(p))}</b></td></tr></tbody></table></div>
   ${p.obs ? `<p class="note">Observações: ${esc(p.obs)}</p>` : ''}
   ${bol ? `<div class="panel" id="painelBoleto"><h2>Boleto parcelado ${chip(BOLETO[pg.status])}</h2>
@@ -3061,12 +3064,21 @@ const MOTIVOS = { preco: 'Preço alto', frete: 'Frete caro', prazo: 'Prazo de en
 const orcs = () => crm().orcamentos || [];
 const orcDe = id => orcs().find(o => o.id === id);
 const orcsDe = pid => orcs().filter(o => o.prospect_id === pid);
-const totalOrc = o => (o.itens || []).reduce((s, i) => s + (Number(i.quantidade) || 0) * (Number(i.preco_unit) || 0), 0);
+// Desconto do PIX (atualização 15): 5% sobre o subtotal dos itens, avulsos inclusive (o frete não entra). O percentual fica gravado no orçamento:
+// o desconto não acumula e o orçamento antigo continua com o total que tinha até a condição ser trocada e salva de novo.
+const PIX_DESC = 5;
+const subtotalOrc = o => dinheiro((o.itens || []).reduce((s, i) => s + (Number(i.quantidade) || 0) * (Number(i.preco_unit) || 0), 0));
+const descPctOrc = o => Number(o.desconto_pct) > 0 ? PIX_DESC : 0;
+const descontoOrc = o => dinheiro(subtotalOrc(o) * descPctOrc(o) / 100);
+const totalOrc = o => dinheiro(subtotalOrc(o) - descontoOrc(o));
+const totaisOrc = (d, onde) => `<div class="orc-totais" id="orcTotais-${onde}">${descPctOrc(d) ? `<p class="orc-linha">Subtotal <b id="orcSubtotal-${onde}">${brl(subtotalOrc(d))}</b></p>
+    <p class="orc-linha orc-desc">Desconto PIX (${PIX_DESC}%) <b id="orcDesconto-${onde}">− ${brl(descontoOrc(d))}</b></p>` : ''}
+    <p class="orc-total">Total <b id="orcTotal-${onde}">${brl(totalOrc(d))}</b></p></div>`;
 const podeOrc = (o, u) => u && (u.papel === 'admin' || (['vendedor', 'representante'].includes(u.papel) && (!o.id || o.vendedor_id === u.id)));
 const itemVazio = () => ({ produto_id: '', descricao: '', codigo: '', quantidade: 1, preco_unit: 0 });
-const novoOrc = pid => ({ id: '', prospect_id: pid || '', situacao: 'aberto', validade: somaDias(hojeISO(), 7), obs: '', motivo: '', motivo_detalhe: '', itens: [], aba: 'itens' });
+const novoOrc = pid => ({ id: '', prospect_id: pid || '', desconto_pct: 0, situacao: 'aberto', validade: somaDias(hojeISO(), 7), obs: '', motivo: '', motivo_detalhe: '', itens: [], aba: 'itens' });
 const rascunhoOrc = o => ({ id: o.id, numero: o.numero, prospect_id: o.prospect_id, ligacao_id: o.ligacao_id, vendedor_id: o.vendedor_id, criado_em: o.criado_em, situacao: o.situacao, validade: o.validade || '', obs: o.obs || '',
-  regiao: tabelaDoRascunho(o),
+  regiao: tabelaDoRascunho(o), desconto_pct: Number(o.desconto_pct) || 0,
   motivo: o.motivo || '', motivo_detalhe: o.motivo_detalhe || '', itens: o.itens.length ? o.itens.map(i => ({ produto_id: i.produto_id || '', descricao: i.descricao, codigo: i.codigo || '', quantidade: i.quantidade, preco_unit: i.preco_unit, livre: !i.produto_id })) : [], aba: o.situacao === 'nao_concluido' ? 'motivo' : 'itens' });
 const chipOrc = k => chip(SIT_ORC[k] || [k, '']);
 const orcDraft = onde => onde === 'oe' ? ui.orcEd : onde === 'ped' ? ui.pedido : onde === 'lig' ? ui.lig && ui.lig.orc : ui.drawer && ui.drawer.tipo === 'orcamento' ? ui.drawer.draft : null;
@@ -3123,7 +3135,7 @@ function orcEditor(d, onde, so) {
       <button role="tab" aria-selected="${aba === 'motivo'}" data-act="orc-aba" data-aba="motivo" data-onde="${onde}">Por que não fechou${d.situacao === 'nao_concluido' ? ' •' : ''}</button></div>
     ${aba === 'itens' ? `${onde === 'oe' ? '' : notaRegiao(d, onde, so)}${itensV.length ? `<div class="orc-itens">${linhas}</div>` : `<p class="note" style="margin:0 0 8px">Nenhum item ainda. Escolha os produtos abaixo.</p>`}
       ${so ? '' : montador(d, onde)}
-      <p class="orc-total">Total <b id="${id('orcTotal')}">${brl(totalOrc(d))}</b></p>
+      ${totaisOrc(d, onde)}
       <div class="grid2"><label class="field"><span>Válido até</span><input type="date" data-oe="validade" data-onde="${onde}" value="${esc(d.validade)}" ${dis}></label>
         <label class="field"><span>Situação</span><select data-oe="situacao" data-onde="${onde}" ${dis}>${Object.entries(SIT_ORC).filter(([k]) => k !== 'concluido' || sit === 'concluido').map(([k, [t]]) => `<option value="${k}" ${k === sit ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
       <label class="field" style="margin-top:10px"><span>Observações do orçamento</span><textarea rows="2" data-oe="obs" data-onde="${onde}" ${dis}>${esc(d.obs)}</textarea></label>`
@@ -3207,7 +3219,7 @@ function dOrcamento(dr, u) {
 function textoOrc(d, p) {
   return [`Olá${p.comprador ? ', ' + p.comprador : ''}! Segue o orçamento nº ${d.numero} da JCN Gourmet:`, '']
     .concat(d.itens.filter(i => i.descricao).map(i => `• ${i.quantidade}× ${i.descricao}${i.codigo ? ' (' + i.codigo + ')' : ''}: ${brl(i.quantidade * i.preco_unit)}`))
-    .concat(['', `Total: ${brl(totalOrc(d))}`], d.validade ? [`Válido até ${dataBR(d.validade)}.`] : [], d.obs ? [d.obs] : []).join('\n');
+    .concat([''], descPctOrc(d) ? [`Subtotal: ${brl(subtotalOrc(d))}`, `Desconto PIX (${PIX_DESC}%): − ${brl(descontoOrc(d))}`] : [], [`Total: ${brl(totalOrc(d))}`], d.validade ? [`Válido até ${dataBR(d.validade)}.`] : [], d.obs ? [d.obs] : []).join('\n');
 }
 
 /* lista de orçamentos (tela de ligações e ficha da loja) */
@@ -3327,7 +3339,8 @@ function campoOrc(t, final) {
   }
   it[k] = k === 'descricao' ? t.value : t.value === '' ? '' : Number(t.value);
   const sub = t.closest('.orc-item') && t.closest('.orc-item').querySelector('.orc-sub'); if (sub) sub.textContent = brl((+it.quantidade || 0) * (+it.preco_unit || 0));
-  const tot = $(`#orcTotal-${onde}`); if (tot) tot.textContent = brl(totalOrc(d));
+  const tot = $(`#orcTotais-${onde}`); if (tot) tot.outerHTML = totaisOrc(d, onde);
+  if (onde === 'oe') planoNaTela(d);
 }
 document.addEventListener('input', ev => { const t = ev.target; if (t.dataset && (t.dataset.oe || t.dataset.oi)) campoOrc(t, false); });
 // região do preço escolhida no orçamento: os itens do cadastro passam para a tabela + a % dela
@@ -3341,7 +3354,7 @@ document.addEventListener('change', ev => { const t = ev.target; if (t.dataset &
    O vendedor (ou representante) monta o orçamento para qualquer cliente, com os produtos por cliques,
    as condições de venda e o PDF caprichado para mandar ao cliente. "Em aberto" enquanto negocia;
    "Fechar orçamento" cria o pedido que segue para o faturamento (Pedidos), com os preços combinados. */
-const FORMAS_ORC = { a_combinar: 'A combinar', pix: 'PIX', boleto: 'Boleto parcelado' };
+const FORMAS_ORC = { a_combinar: 'A combinar', pix: `PIX (${PIX_DESC}% de desconto)`, boleto: 'Boleto parcelado' };
 const FRETES_ORC = ['CIF (por conta da JCN)', 'FOB (por conta do cliente)', 'A combinar'];
 const EMPRESA_PADRAO = { nome: 'JCN Gourmet', razao: '', cnpj: '', endereco: 'Rua Araraquara, 710 - Vila Rodrigues - Catanduva/SP', telefone: '(17) 99633-2037',
   whatsapp: '(17) 99151-9932', email: 'vendas@jcngourmet.com.br', site: 'www.jcngourmet.com.br', rodape: 'Fábrica de fogões industriais e da Linha Colors. Catanduva/SP.' };
@@ -3364,7 +3377,7 @@ function edDeOrc(o) {
     vendedor_contato: o.vendedor_contato || lerContatoVend(), pedido_id: o.pedido_id, fechado_em: o.fechado_em };
 }
 const corpoOrcCompleto = d => ({ ...corpoOrc(d), prospect_id: d.prospect_id || '', cliente_nome: d.cliente.nome.trim(), cliente_doc: d.cliente.doc.trim(), cliente_contato: d.cliente.contato.trim(),
-  cliente_telefone: soDig(d.cliente.telefone), cliente_email: d.cliente.email.trim(), cliente_cidade: d.cliente.cidade.trim(), forma_pagamento: d.forma, boleto_dias: d.forma === 'boleto' ? d.dias : [],
+  cliente_telefone: soDig(d.cliente.telefone), cliente_email: d.cliente.email.trim(), cliente_cidade: d.cliente.cidade.trim(), forma_pagamento: d.forma, boleto_dias: d.forma === 'boleto' ? d.dias : [], desconto_pct: d.forma === 'pix' ? descPctOrc(d) : 0,
   frete: d.frete.trim(), prazo_entrega: d.prazo.trim(), vendedor_contato: d.vendedor_contato.trim() });
 function problemaOrcEd(d) {
   if (!d.prospect_id && d.cliente.nome.trim().length < 2) return 'Informe o nome do cliente.';
@@ -3416,15 +3429,17 @@ function vOrcEditor(u, d) {
     <div class="grid3">${cc('nome', 'Nome ou razão social *', 'maxlength="160"')}${cc('doc', 'CPF ou CNPJ', 'inputmode="numeric" maxlength="20"')}${cc('contato', 'Contato (comprador)', 'maxlength="120"')}
       ${cc('telefone', 'Telefone / WhatsApp', 'inputmode="tel"')}${cc('email', 'E-mail', 'type="email"')}${cc('cidade', 'Cidade/UF', 'placeholder="Ex.: Catanduva/SP"')}</div></div>
   ${usaTabela('oe') ? `<div class="panel" id="painelTabela"><h2>Tabela de Preço</h2>${notaRegiao(d, 'oe', so)}</div>` : ''}
-  <div class="panel"><h2>Produtos</h2>
-    ${orcEditor(d, 'oe', so)}</div>
   <div class="panel"><h2>Condições</h2>
     <div class="opts formas" role="radiogroup" aria-label="Forma de pagamento">${Object.entries(FORMAS_ORC).map(([k, t]) => `<label class="opt${d.forma === k ? ' sel' : ''}"><input type="radio" name="oeforma" value="${k}" data-act="oe-forma" ${d.forma === k ? 'checked' : ''} ${so ? 'disabled' : ''}><span class="on"><b>${t}</b></span></label>`).join('')}</div>
     ${d.forma === 'boleto' ? `<h3 class="sub3">Vencimento das parcelas, em dias</h3><div class="dias" role="group" aria-label="Dias das parcelas">${BOLETO_DIAS.map(x => `<label class="dia${d.dias.includes(x) ? ' on' : ''}"><input type="checkbox" data-act="oe-dia" data-d="${x}" ${d.dias.includes(x) ? 'checked' : ''} ${so ? 'disabled' : ''}>${x}</label>`).join('')}</div>
-      ${d.dias.length ? `<p class="note">${planoBoleto(totalOrc(d), d.dias, hojeISO()).map(x => `${x.n}ª em ${x.dias} dias: ${brl(x.valor)}`).join(' · ')}</p>` : ''}` : ''}
+      <p class="note" id="planoBoleto"${d.dias.length ? '' : ' hidden'}>${textoPlano(d)}</p>` : ''}
+    ${d.forma === 'pix' && !descPctOrc(d) && !so ? `<p class="note" id="pixSemDesc">Este orçamento foi salvo com PIX sem o desconto. <button class="linkbtn" data-act="oe-pix-desc">Aplicar o desconto de ${PIX_DESC}%</button></p>` : ''}
+    ${d.forma === 'pix' && descPctOrc(d) ? `<p class="note">Desconto de ${PIX_DESC}% no PIX sobre o subtotal dos produtos (o frete não entra). Veja o total em Produtos.</p>` : ''}
     <div class="grid3" style="margin-top:10px"><label class="field"><span>Frete</span><select data-ox="frete" ${so ? 'disabled' : ''}><option value="">Escolha</option>${[...new Set([...FRETES_ORC, d.frete].filter(Boolean))].map(x => `<option ${x === d.frete ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
       <label class="field"><span>Prazo de entrega</span><input data-ox="prazo" value="${esc(d.prazo)}" placeholder="Ex.: 15 dias úteis" maxlength="120" ${so ? 'disabled' : ''}></label>
       <label class="field"><span>Seu telefone/WhatsApp no PDF</span><input data-ox="vendedor_contato" value="${esc(d.vendedor_contato)}" placeholder="(17) 99999-9999" maxlength="120" ${so ? 'disabled' : ''}></label></div></div>
+  <div class="panel"><h2>Produtos</h2>
+    ${orcEditor(d, 'oe', so)}</div>
   ${fechando ? painelFechar(d) : ''}
   <p class="err" role="alert" id="oeErro" ${d.erro ? '' : 'hidden'}>${esc(d.erro || '')}</p>
   <div class="bar oe-acoes">${so ? '' : `<button class="btn" data-act="oe-salvar">${d.id ? 'Salvar orçamento' : 'Criar orçamento'}</button>`}
@@ -3435,10 +3450,12 @@ function vOrcEditor(u, d) {
     ${!so && d.id && d.situacao !== 'nao_concluido' && !fechando ? '<button class="btn ok" data-act="oe-fechar">Fechar orçamento</button>' : ''}
     ${eu().papel === 'admin' && d.id && !d.pedido_id ? '<button class="btn danger" data-act="oe-apagar" data-confirm="Confirmar: apagar orçamento">Apagar</button>' : ''}</div>`;
 }
+const textoPlano = d => d.dias.length ? planoBoleto(totalOrc(d), d.dias, hojeISO()).map(x => `${x.n}ª em ${x.dias} dias: ${brl(x.valor)}`).join(' · ') : '';
+function planoNaTela(d) { const n = $('#planoBoleto'); if (n && d.forma === 'boleto') n.textContent = textoPlano(d); }
 function painelFechar(d) {
   const f = d.fecha || (d.fecha = { forma: d.forma === 'boleto' ? 'boleto' : 'pix', dias: d.dias.slice() });
   return `<div class="panel fechar-box" id="painelFechar"><h2>Fechar o orçamento nº ${esc(d.numero)}</h2>
-    <p class="note" style="margin:0 0 10px">O orçamento vira o pedido de <b>${brl(totalOrc(d))}</b> para <b>${esc(d.cliente.nome || '')}</b>, com os preços combinados, e segue para o faturamento em Pedidos. Depois de fechado, o orçamento não muda mais.</p>
+    <p class="note" style="margin:0 0 10px">O orçamento vira o pedido de <b>${brl(f.forma === 'pix' && d.forma === 'pix' ? totalOrc(d) : subtotalOrc(d))}</b>${f.forma === 'pix' && d.forma === 'pix' && descPctOrc(d) ? ` (com o desconto PIX de ${PIX_DESC}%)` : d.forma === 'pix' && descPctOrc(d) ? ' (no boleto não há o desconto do PIX)' : ''} para <b>${esc(d.cliente.nome || '')}</b>, com os preços combinados, e segue para o faturamento em Pedidos. Depois de fechado, o orçamento não muda mais.</p>
     <div class="opts formas" role="radiogroup" aria-label="Pagamento do pedido">
       <label class="opt${f.forma === 'pix' ? ' sel' : ''}"><input type="radio" name="fcforma" value="pix" data-act="fc-forma" ${f.forma === 'pix' ? 'checked' : ''}><span class="on"><b>PIX</b><small>Anexe o comprovante depois, no pedido.</small></span></label>
       <label class="opt${f.forma === 'boleto' ? ' sel' : ''}"><input type="radio" name="fcforma" value="boleto" data-act="fc-forma" ${f.forma === 'boleto' ? 'checked' : ''}><span class="on"><b>Boleto parcelado</b><small>Precisa da aprovação do financeiro.</small></span></label></div>
@@ -3502,13 +3519,16 @@ async function pdfOrcamento(o) {
   y = doc.lastAutoTable.finalY + 6;
   const novaPag = h => { if (y + h > 275) { doc.addPage(); y = 20; } };
   // total
+  if (descPctOrc(o)) { novaPag(30); doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(35, 31, 32);
+    txt('Subtotal', W - M - 76, y + 4); txt(brl(subtotalOrc(o)), W - M - 4, y + 4, { align: 'right' });
+    doc.setTextColor(25, 120, 60); doc.setFont('helvetica', 'bold'); txt(`Desconto PIX (${PIX_DESC}%)`, W - M - 76, y + 9.5); txt('- ' + brl(descontoOrc(o)), W - M - 4, y + 9.5, { align: 'right' }); y += 14; }
   novaPag(16); doc.setFillColor(...AZUL); doc.roundedRect(W - M - 80, y, 80, 14, 1.5, 1.5, 'F'); doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9); txt('TOTAL DO ORÇAMENTO', W - M - 76, y + 5.5); doc.setFont('helvetica', 'bold'); doc.setFontSize(15); txt(brl(total), W - M - 4, y + 10.8, { align: 'right' });
   doc.setTextColor(...CINZA); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.4); txt(`${itens.reduce((s, i) => s + i.quantidade, 0)} ${itens.reduce((s, i) => s + i.quantidade, 0) === 1 ? 'unidade' : 'unidades'} · ${itens.length} ${itens.length === 1 ? 'item' : 'itens'}`, M, y + 8);
   y += 22;
   // condições
   const pag = o.forma_pagamento === 'boleto' && (o.boleto_dias || []).length ? `Boleto parcelado em ${o.boleto_dias.length}x (${o.boleto_dias.join('/')} dias): ` + planoBoleto(total, o.boleto_dias, diaDe(o.criado_em)).map(x => brl(x.valor)).join(' + ')
-    : FORMAS_ORC[o.forma_pagamento || 'a_combinar'];
+    : o.forma_pagamento === 'pix' ? (descPctOrc(o) ? `PIX, com ${PIX_DESC}% de desconto (- ${brl(descontoOrc(o))})` : 'PIX') : FORMAS_ORC[o.forma_pagamento || 'a_combinar'];
   const cond = [['Forma de pagamento', pag], ['Prazo de entrega', o.prazo_entrega || 'A combinar'], ['Frete', o.frete || 'A combinar'], ['Validade da proposta', o.validade ? 'Até ' + dataBR(o.validade) : 'A combinar']];
   novaPag(40); doc.setTextColor(...AZUL); doc.setFont('helvetica', 'bold'); doc.setFontSize(10); txt('CONDIÇÕES', M, y); y += 2;
   doc.setDrawColor(...AZUL); doc.setLineWidth(.4); doc.line(M, y, W - M, y); y += 5;
@@ -3544,7 +3564,9 @@ Object.assign(acts, {
   'oe-abrir': e => { const o = orcDe(e.dataset.id); if (!o) return; ui.orcEd = edDeOrc(o); ui.view = 'orcamentos'; fecharDrawer(); renderApp(); scrollTo(0, 0); },
   'oe-voltar': () => { ui.orcEd = null; renderApp(); scrollTo(0, 0); },
   'ol-sit': e => { ui.orcLista.sit = e.dataset.v; renderApp(); },
-  'oe-forma': e => { const d = ui.orcEd; d.forma = e.value; renderApp(); },
+  // PIX: 5% de desconto (definido, nunca somado: clicar de novo não acumula). Outra condição: sem desconto.
+  'oe-forma': e => { const d = ui.orcEd; d.forma = e.value; d.desconto_pct = d.forma === 'pix' ? PIX_DESC : 0; renderApp(); },
+  'oe-pix-desc': () => { const d = ui.orcEd; if (d.forma === 'pix') { d.desconto_pct = PIX_DESC; renderApp(); toast(`Desconto PIX de ${PIX_DESC}% aplicado. Salve o orçamento para gravar.`); } },
   'oe-dia': e => { const d = ui.orcEd, x = +e.dataset.d; d.dias = BOLETO_DIAS.filter(k => k === x ? e.checked : d.dias.includes(k)); renderApp(); },
   'oe-salvar': async () => { if (ui.ocupado) return; ui.ocupado = true; try { await salvarOrcEd(); } catch (err) { ui.orcEd.erro = msgErro(err); renderApp(); } finally { ui.ocupado = false; } },
   'oe-pdf': async e => {
@@ -3692,7 +3714,7 @@ async function carregarContas() {
 function pedidoDe(r, itens, anexos, parcelas) {
   const comp = anexos.filter(a => a.tipo === 'comprovante_pix').sort((a, b) => a.enviado_em < b.enviado_em ? 1 : -1)[0];
   const e = r.entrega;
-  return { id: r.id, numero: Number(r.numero), criado: dataLocal(r.criado_em), origem: r.origem === 'interno' ? undefined : r.origem, vendedor: r.vendedor_id, acrescimo: r.acrescimo == null ? undefined : Number(r.acrescimo),
+  return { id: r.id, numero: Number(r.numero), criado: dataLocal(r.criado_em), origem: r.origem === 'interno' ? undefined : r.origem, vendedor: r.vendedor_id, acrescimo: r.acrescimo == null ? undefined : Number(r.acrescimo), desconto: Number(r.desconto_pct) || 0,
     cliente: { nome: r.cliente_nome, doc: r.cliente_doc || '', cidade: r.cliente_cidade || '', fone: r.cliente_telefone || '', email: r.cliente_email || '',
       endereco: e ? { cep: e.cep || '', rua: e.rua || '', numero: e.numero || '', compl: e.complemento || e.compl || '', bairro: e.bairro || '', cidade: e.cidade || '', uf: e.uf || '' } : undefined },
     itens: itens.map(i => ({ produto: i.produto_id, codigo: i.codigo || '', nome: i.descricao, qtd: i.quantidade, preco: Number(i.preco_unit) })), obs: r.observacoes || '',
