@@ -568,7 +568,7 @@ function porNoPedido(id, q) {                                         // "Adicio
   const d = ui.orcEd && !ui.orcEd.pedido_id ? ui.orcEd : (ui.orcEd = novoOrcEd());
   d.itens = d.itens.filter(i => i.produto_id || (i.descricao || '').trim());
   const ja = d.itens.find(i => i.produto_id === id);
-  if (ja) ja.quantidade = Math.min(9999, (+ja.quantidade || 0) + q); else d.itens.push({ produto_id: p.id, descricao: rotulo(p), codigo: p.codigo || '', quantidade: q, preco_unit: comPct(p.preco, pctOrc(d, 'oe')) });
+  if (ja) ja.quantidade = Math.min(9999, (+ja.quantidade || 0) + q); else d.itens.push({ produto_id: p.id, descricao: rotulo(p), codigo: p.codigo || '', quantidade: q, preco_unit: semTabela(d, 'oe') ? 0 : comPct(p.preco, pctOrc(d, 'oe')) });
 }
 const pedidoAberto = () => ui.drawer && state.pedidos.find(p => p.id === ui.drawer.id);
 const acts = {

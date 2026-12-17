@@ -13,53 +13,38 @@ const podeOrc = (o, u) => u && (u.papel === 'admin' || (['vendedor', 'representa
 const itemVazio = () => ({ produto_id: '', descricao: '', codigo: '', quantidade: 1, preco_unit: 0 });
 const novoOrc = pid => ({ id: '', prospect_id: pid || '', situacao: 'aberto', validade: somaDias(hojeISO(), 7), obs: '', motivo: '', motivo_detalhe: '', itens: [], aba: 'itens' });
 const rascunhoOrc = o => ({ id: o.id, numero: o.numero, prospect_id: o.prospect_id, ligacao_id: o.ligacao_id, vendedor_id: o.vendedor_id, criado_em: o.criado_em, situacao: o.situacao, validade: o.validade || '', obs: o.obs || '',
-  regiao: o.regiao_id && regioes().some(r => r.id === o.regiao_id) ? o.regiao_id : undefined,
+  regiao: tabelaDoRascunho(o),
   motivo: o.motivo || '', motivo_detalhe: o.motivo_detalhe || '', itens: o.itens.length ? o.itens.map(i => ({ produto_id: i.produto_id || '', descricao: i.descricao, codigo: i.codigo || '', quantidade: i.quantidade, preco_unit: i.preco_unit, livre: !i.produto_id })) : [], aba: o.situacao === 'nao_concluido' ? 'motivo' : 'itens' });
 const chipOrc = k => chip(SIT_ORC[k] || [k, '']);
 const orcDraft = onde => onde === 'oe' ? ui.orcEd : onde === 'ped' ? ui.pedido : onde === 'lig' ? ui.lig && ui.lig.orc : ui.drawer && ui.drawer.tipo === 'orcamento' ? ui.drawer.draft : null;
 const redesenharOrc = onde => onde === 'lig' || onde === 'ped' || onde === 'oe' ? renderApp() : renderDrawer();
-// região do orçamento: a escolhida no próprio orçamento; senão a que os preços dos itens já seguem; senão a do estado do cliente
-// (na ligação, o estado digitado; no orçamento completo, a cidade "Cidade/UF"); sem nada disso, a região escolhida em "Catálogo e preços".
-// Representante com produtos escolhidos: os valores dele, sem acréscimo.
-const PADRAO = { id: '__padrao', nome: 'Preço padrão (tabela)', pct: 0 };
+// Tabela de Preço do orçamento (as regiões da tela "Preços por região"): a vendedora escolhe uma, nenhuma vem marcada no orçamento novo.
+// Orçamento já gravado: a tabela guardada nele, ou a que os preços dos itens já seguem. Sem tabela, os preços não aparecem e não dá para gravar.
+// Representante com produtos escolhidos: os valores dele, sem tabela.
 const ufOrc = (d, onde) => onde === 'lig' ? String((ui.lig || {}).uf || '').trim().toUpperCase() : (d.cliente && ufDeCidade(d.cliente.cidade)) || ((d.cliente ? null : prospectDe(d.prospect_id)) || {}).uf || '';
 const segue = (d, r) => { const its = d.itens.filter(i => i.produto_id && prod(i.produto_id) && prod(i.produto_id).preco > 0); return its.length > 0 && its.every(i => Math.abs((+i.preco_unit || 0) - comPct(prod(i.produto_id).preco, r.pct)) < 0.005); };
-function regOrc(d, onde) {
-  if (d.regiao) return d.regiao === PADRAO.id ? PADRAO : regioes().find(r => r.id === d.regiao) || PADRAO;
-  const pelaUF = ufOrc(d, onde) ? regiaoDaUF(ufOrc(d, onde)) || PADRAO : null;
-  const dosItens = [pelaUF, ...regioes(), PADRAO].filter(Boolean).find(r => segue(d, r));
-  return dosItens || pelaUF || regVenda() || PADRAO;
+const usaTabela = onde => onde !== 'ped' && !repCat() && regioes().length > 0;
+const regOrc = d => d.regiao ? regioes().find(r => r.id === d.regiao) || null : null;
+const pctOrc = (d, onde) => usaTabela(onde) ? (regOrc(d) || {}).pct || 0 : 0;
+const semTabela = (d, onde) => usaTabela(onde) && !regOrc(d);
+const AVISO_TABELA = 'Selecione uma Tabela de Preço para visualizar os preços.';
+function tabelaDoRascunho(o) {                                     // ao abrir um orçamento gravado
+  if (o.regiao_id && regioes().some(r => r.id === o.regiao_id)) return o.regiao_id;
+  const r = regioes().find(x => segue(o, x)); return r ? r.id : undefined;
 }
-const pctOrc = (d, onde) => onde === 'ped' || repCat() ? 0 : regOrc(d, onde).pct || 0;
 function notaRegiao(d, onde, so) {
-  if (onde === 'ped' || repCat() || !regioes().length) return '';
-  const uf = ufOrc(d, onde), r = regOrc(d, onde), pct = r.pct || 0, daUF = uf ? regiaoDaUF(uf) || PADRAO : null;
-  const fora = d.itens.filter(i => i.produto_id && prod(i.produto_id) && prod(i.produto_id).preco > 0 && Math.abs((+i.preco_unit || 0) - comPct(prod(i.produto_id).preco, pct)) > 0.004);
-  return `<div class="orc-reg" data-onde="${onde}" style="margin:0 0 12px">
-    <p class="leg" style="margin:0 0 6px"><b>Região</b></p>
-    <div class="pk-cats" role="group" aria-label="Região">${[PADRAO, ...regioes()].map(x => `<button class="chip${x.id === r.id ? ' on' : ''}" data-act="orc-reg" data-id="${esc(x.id)}" data-onde="${onde}" aria-pressed="${x.id === r.id}" ${so ? 'disabled' : ''}>${esc(x.id === PADRAO.id ? 'Padrão' : x.nome)}</button>`).join('')}</div>
-    <p class="note" style="margin:4px 0 0">${uf ? `Cliente de <b>${esc(uf)}</b>${daUF.id === r.id ? ': região do estado dele.' : `: a região do estado é <b>${esc(daUF.nome)}</b>.`}` : 'Escolha a região, ou coloque a cidade como "Cidade/UF" para usar a do cliente.'}
-      Ao trocar a região, os preços dos itens mudam junto.
-      ${fora.length && !so ? ` <button class="linkbtn" data-act="orc-reg-aplicar" data-onde="${onde}">Atualizar ${fora.length === 1 ? 'o preço de 1 item' : `os preços de ${fora.length} itens`} para ${esc(r.nome)}</button>` : ''}</p></div>`;
+  if (!usaTabela(onde)) return '';
+  const uf = ufOrc(d, onde), r = regOrc(d), daUF = uf ? regiaoDaUF(uf) : null;
+  return `<div class="orc-reg${r ? '' : ' falta'}" data-onde="${onde}" style="margin:0 0 12px">
+    ${onde === 'oe' ? '' : '<p class="leg" style="margin:0 0 6px"><b>Tabela de Preço</b></p>'}
+    <div class="pk-cats tab-preco" role="radiogroup" aria-label="Tabela de Preço">${regioes().map(x => `<button class="chip${r && x.id === r.id ? ' on' : ''}" role="radio" data-act="orc-reg" data-id="${esc(x.id)}" data-onde="${onde}" aria-checked="${!!r && x.id === r.id}" ${so ? 'disabled' : ''}>${esc(x.nome)}</button>`).join('')}</div>
+    <p class="note" style="margin:6px 0 0">${r ? `Preços pela tabela <b>${esc(r.nome)}</b>. Ao trocar a tabela, os preços dos itens e o total mudam junto.` : `<b>${AVISO_TABELA}</b>`}
+      ${daUF && (!r || daUF.id !== r.id) ? ` O cliente é de ${esc(uf)}: a tabela desse estado é <b>${esc(daUF.nome)}</b>.` : ''}</p></div>`;
 }
-// o estado do cliente mudou: a região passa a ser a do estado e os preços dos itens acompanham. Refaz só o que muda na tela
-// (o quadro da região, os preços e, se a pessoa não estiver nele, o quadro de produtos), sem tirar o foco de quem digita.
+// a cidade/UF do cliente mudou: refaz o quadro da tabela (a dica do estado) sem tirar o foco de quem digita. A tabela não muda sozinha.
 function regiaoNaTela(d, onde) {
-  const so = !podeOrc(d, eu()), uf = ufOrc(d, onde), x = document.createElement('div');
-  if (uf && !so && onde !== 'ped' && !repCat()) {
-    const r = regiaoDaUF(uf) || PADRAO;
-    if (regOrc(d, onde).id !== r.id) {
-      d.regiao = r.id;
-      d.itens.forEach((i, k) => { const p = i.produto_id && prod(i.produto_id); if (!p || !(p.preco > 0)) return; i.preco_unit = comPct(p.preco, r.pct);
-        const inp = document.querySelector(`[data-oi=preco_unit][data-i="${k}"][data-onde="${onde}"]`); if (inp) inp.value = i.preco_unit;
-        const sub = inp && inp.closest('.orc-item') && inp.closest('.orc-item').querySelector('.orc-sub'); if (sub) sub.textContent = brl((+i.quantidade || 0) * i.preco_unit); });
-      const tot = document.getElementById(`orcTotal-${onde}`); if (tot) tot.textContent = brl(totalOrc(d));
-      if (d.itens.some(i => i.produto_id)) toast(`Cliente de ${uf}: preços pela região ${r.nome}.`);
-    }
-  }
-  const n = document.querySelector(`.orc-reg[data-onde="${onde}"]`);
+  const so = !podeOrc(d, eu()), x = document.createElement('div'), n = document.querySelector(`.orc-reg[data-onde="${onde}"]`);
   if (n) { x.innerHTML = notaRegiao(d, onde, so); n.replaceWith(...x.childNodes); }
-  setTimeout(() => { const m = document.getElementById(`mont-${onde}`); if (m && !so && !m.contains(document.activeElement)) { x.innerHTML = montador(d, onde); m.replaceWith(...x.childNodes); } }, 0);   // depois do foco ir para o próximo campo
 }
 const resumoItens = o => (o.itens || []).map(i => `${i.quantidade}× ${i.descricao}`).join(', ');
 function avisoOrc() {
@@ -97,7 +82,7 @@ function orcEditor(d, onde, so) {
 /* montador do orçamento: escolhe o produto com cliques, depois a grelha (obrigatória) e o forno (opcional) */
 function montador(d, onde) {
   const k = d.pick || (d.pick = { cat: 'colors', busca: '', modelo: '', sel: '', forno: '', qtd: 1 });
-  const ativos = vendaveis(), u = eu(), pct = pctOrc(d, onde), pv = v => comPct(v, pct);
+  const ativos = vendaveis(), u = eu(), pct = pctOrc(d, onde), sem = semTabela(d, onde), pv = v => sem ? 0 : comPct(v, pct);
   const de = (a, x) => `data-act="${a}" data-onde="${onde}"${x || ''}`;
   if (k.modelo) {
     const g = modelos(ativos).find(m => m.some(p => p.id === k.modelo)) || [], p0 = g[0];
@@ -108,32 +93,33 @@ function montador(d, onde) {
     const tot = at ? (pv(at.preco) + (fa ? fa.preco : 0)) * (k.qtd || 1) : 0;
     return `<div class="mont" id="mont-${onde}"><div class="mont-top"><button class="linkbtn" ${de('pk-voltar')}>← Voltar aos produtos</button></div>
       <div class="mont-sel"><div class="ph">${fotoDe(p, p.nome)}</div><div><h4>${esc(p.nome)}</h4>
-        ${g.length > 1 ? `<p class="leg">1. Escolha a grelha <span class="opc obr">obrigatória</span></p><div class="pk-ops">${g.map(x => `<button class="pk-op${x.id === k.sel ? ' sel' : ''}" ${de('pk-grelha', ` data-id="${esc(x.id)}"`)} aria-pressed="${x.id === k.sel}"><b>${esc(GRELHAS[x.grelha] || detalhe(x))}</b><small>${esc(x.codigo || '')}</small><span>${precoTxt(pv(x.preco))}</span></button>`).join('')}</div>`
-          : `<p class="leg">${grelhaDe(p) ? `Grelha: <b>${esc(grelhaDe(p))}</b> (única deste modelo)` : esc(detalhe(p) || '')} · ${esc(p.codigo || '')} · <b>${precoTxt(pv(p.preco))}</b></p>`}
+        ${g.length > 1 ? `<p class="leg">1. Escolha a grelha <span class="opc obr">obrigatória</span></p><div class="pk-ops">${g.map(x => `<button class="pk-op${x.id === k.sel ? ' sel' : ''}" ${de('pk-grelha', ` data-id="${esc(x.id)}"`)} aria-pressed="${x.id === k.sel}"><b>${esc(GRELHAS[x.grelha] || detalhe(x))}</b><small>${esc(x.codigo || '')}</small>${sem ? '' : `<span>${precoTxt(pv(x.preco))}</span>`}</button>`).join('')}</div>`
+          : `<p class="leg">${grelhaDe(p) ? `Grelha: <b>${esc(grelhaDe(p))}</b> (única deste modelo)` : esc(detalhe(p) || '')} · ${esc(p.codigo || '')} ${sem ? '' : ` · <b>${precoTxt(pv(p.preco))}</b>`}</p>`}
         ${fs.length ? `<p class="leg">${g.length > 1 ? '2. ' : ''}Forno <span class="opc">opcional</span></p><div class="pk-ops">
           <button class="pk-op${fa ? '' : ' sel'}" ${de('pk-forno', ' data-id=""')} aria-pressed="${!fa}"><b>Sem forno</b></button>
-          ${fs.map(f => `<button class="pk-op${f === fa ? ' sel' : ''}" ${de('pk-forno', ` data-id="${esc(f.p.id)}"`)} aria-pressed="${f === fa}"><b>${esc(nomeForno(f.p, true))}</b><small>${esc(f.p.codigo || '')}</small><span>+ ${brl(f.preco)}</span></button>`).join('')}</div>`
+          ${fs.map(f => `<button class="pk-op${f === fa ? ' sel' : ''}" ${de('pk-forno', ` data-id="${esc(f.p.id)}"`)} aria-pressed="${f === fa}"><b>${esc(nomeForno(f.p, true))}</b><small>${esc(f.p.codigo || '')}</small>${sem ? '' : `<span>+ ${brl(f.preco)}</span>`}</button>`).join('')}</div>`
           : ehFogao(p) ? `<p class="note">${specDe(p, 'forno interno') || specDe(p, 'forno') ? 'Este fogão já vem com forno.' : 'Este modelo não leva forno avulso.'}</p>` : ''}
         <div class="pk-fim"><div class="qty"><button ${de('pk-qtd', ' data-d="-1"')} aria-label="Diminuir">−</button><b class="pk-q">${k.qtd || 1}</b><button ${de('pk-qtd', ' data-d="1"')} aria-label="Aumentar">+</button></div>
-          <button class="btn" ${de('pk-add')} ${at && (onde !== 'ped' || at.preco > 0) ? '' : 'disabled'}>${!at ? 'Escolha a grelha' : onde === 'ped' && !(at.preco > 0) ? 'Sem preço na tabela' : `Adicionar ${onde === 'ped' ? 'ao pedido' : 'ao orçamento'} · ${brl(tot)}`}</button></div>
+          <button class="btn" ${de('pk-add')} ${at && !sem && (onde !== 'ped' || at.preco > 0) ? '' : 'disabled'}>${sem ? 'Selecione a Tabela de Preço' : !at ? 'Escolha a grelha' : onde === 'ped' && !(at.preco > 0) ? 'Sem preço na tabela' : `Adicionar ${onde === 'ped' ? 'ao pedido' : 'ao orçamento'} · ${brl(tot)}`}</button></div>
       </div></div></div>`;
   }
   const q = (k.busca || '').trim().toLowerCase(), cats = state.catalogo.categorias.filter(c => c.ativa !== false && ativos.some(p => p.cat === c.id));
   const base = ativos.filter(p => q ? (p.nome + ' ' + (p.codigo || '') + ' ' + (p.cor || '')).toLowerCase().includes(q) || ativos.some(x => x.grupo && x.grupo === p.grupo && (x.codigo || '').toLowerCase().includes(q)) : p.cat === k.cat);
   const lista = modelos(filtrarFogao(base, k));
-  return `<div class="mont" id="mont-${onde}"><div class="mont-top"><b>Adicionar produto</b>
+  return `<div class="mont" id="mont-${onde}">${sem ? `<p class="err" style="margin:0 0 8px">${AVISO_TABELA}</p>` : ''}<div class="mont-top"><b>Adicionar produto</b>
       <input class="inp" type="search" placeholder="Buscar por nome ou código" data-pk="busca" data-onde="${onde}" value="${esc(k.busca)}" aria-label="Buscar produto">
       ${onde === 'ped' ? '' : `<button class="btn ghost sm" ${de('pk-livre')}>Item avulso (escrever)</button>`}</div>
     ${q ? '' : `<div class="pk-cats">${cats.map(c => `<button class="chip${c.id === k.cat ? ' on' : ''}" ${de('pk-cat', ` data-id="${esc(c.id)}"`)}>${esc(c.nome)}</button>`).join('')}</div>`}
     ${chipsFogao(base, k, 'pk-ff', ` data-onde="${onde}"`)}
     <div class="pk-grid">${lista.slice(0, 60).map(g => { const p = g[0], mn = Math.min(...g.map(x => x.preco > 0 ? pv(x.preco) : Infinity)), fo = g.some(x => (x.fornos || []).length);
       return `<button class="pk-card" ${de('pk-modelo', ` data-id="${esc(p.id)}"`)}><span class="ph">${fotoDe(p, '')}</span><b>${esc(p.cat === 'colors' ? `${p.nome} (${p.cor})` : p.nome)}</b>
-        <small>${esc(g.map(x => x.codigo).filter(Boolean).join(' · '))}</small><span class="pk-pr">${isFinite(mn) ? (g.length > 1 ? 'a partir de ' : '') + brl(mn) : 'Preço a definir'}${g.length > 1 ? ' · 2 grelhas' : ''}${fo ? ' · forno opcional' : ''}</span></button>`; }).join('') || '<p class="note">Nenhum produto encontrado.</p>'}</div></div>`;
+        <small>${esc(g.map(x => x.codigo).filter(Boolean).join(' · '))}</small><span class="pk-pr">${sem ? '' : isFinite(mn) ? (g.length > 1 ? 'a partir de ' : '') + brl(mn) : 'Preço a definir'}${g.length > 1 ? ' · 2 grelhas' : ''}${fo ? ' · forno opcional' : ''}</span></button>`; }).join('') || '<p class="note">Nenhum produto encontrado.</p>'}</div></div>`;
 }
 // confere o rascunho antes de gravar; devolve a mensagem de erro ou ''
 const repCat = () => !!state.repCat && !!eu() && eu().papel === 'representante';
 function problemaOrc(d) {
   const itens = d.itens.filter(i => i.produto_id || (i.descricao || '').trim());
+  if (semTabela(d, d.cliente ? 'oe' : 'dr') && !d.pedido_id) return 'Selecione a Tabela de Preço do orçamento antes de salvar.';
   if (!itens.length) return 'Coloque pelo menos um item no orçamento.';
   if (itens.some(i => !(+i.quantidade >= 1))) return 'Informe a quantidade de cada item.';
   if (itens.some(i => !(+i.preco_unit >= 0))) return 'Confira o preço dos itens.';
@@ -146,7 +132,7 @@ function problemaOrc(d) {
   if (d.situacao === 'nao_concluido' && !d.motivo) return 'Na aba "Por que não fechou", escolha o motivo.';
   return '';
 }
-const corpoOrc = d => ({ regiao_id: repCat() || !regioes().length ? undefined : ((r => r.id === '__padrao' ? null : r.id)(regOrc(d, d.cliente ? 'oe' : 'dr'))), id: d.id || '', prospect_id: d.prospect_id, ligacao_id: d.ligacao_id || '', situacao: d.situacao, validade: d.validade || '', obs: d.obs, motivo: d.situacao === 'nao_concluido' ? d.motivo : '', motivo_detalhe: d.situacao === 'nao_concluido' ? d.motivo_detalhe : '',
+const corpoOrc = d => ({ regiao_id: repCat() || !regioes().length ? undefined : (regOrc(d) || {}).id || null, id: d.id || '', prospect_id: d.prospect_id, ligacao_id: d.ligacao_id || '', situacao: d.situacao, validade: d.validade || '', obs: d.obs, motivo: d.situacao === 'nao_concluido' ? d.motivo : '', motivo_detalhe: d.situacao === 'nao_concluido' ? d.motivo_detalhe : '',
   itens: d.itens.filter(i => i.produto_id || (i.descricao || '').trim()).map(i => ({ produto_id: i.produto_id, descricao: i.descricao.trim(), codigo: i.codigo, quantidade: Math.round(+i.quantidade), preco_unit: +i.preco_unit || 0 })) });
 
 /* gaveta do orçamento */
@@ -248,6 +234,7 @@ Object.assign(acts, {
     const ins = $$(`[data-oi=descricao][data-onde="${e.dataset.onde}"]`); if (ins.length) ins[ins.length - 1].focus(); },
   'pk-add': e => {
     const [d, k] = pk(e); if (!d) return; const p = prod(k.sel); if (!p) return;
+    if (semTabela(d, e.dataset.onde)) return toast(AVISO_TABELA);
     const q = k.qtd || 1, f = k.forno && prod(k.forno);
     if (e.dataset.onde === 'ped') {                                   // pedido: itens com o código e a quantidade
       if (!(p.preco > 0)) return;
@@ -292,7 +279,7 @@ function campoOrc(t, final) {
 document.addEventListener('input', ev => { const t = ev.target; if (t.dataset && (t.dataset.oe || t.dataset.oi)) campoOrc(t, false); });
 // região do preço escolhida no orçamento: os itens do cadastro passam para a tabela + a % dela
 Object.assign(acts, { 'orc-reg': e => { const onde = e.dataset.onde, d = orcDraft(onde); if (!d || !podeOrc(d, eu())) return;
-  d.regiao = e.dataset.id; const pct = pctOrc(d, onde);
+  if (!regioes().some(r => r.id === e.dataset.id)) return; d.regiao = e.dataset.id; d.erro = ''; if (ui.drawer && ui.drawer.draft === d) ui.drawer.erro = ''; const pct = pctOrc(d, onde);
   d.itens.forEach(i => { const p = i.produto_id && prod(i.produto_id); if (p && p.preco > 0) i.preco_unit = comPct(p.preco, pct); });
-  redesenharOrc(onde); toast(`Preços pela região ${regOrc(d, onde).nome}.`); } });
+  redesenharOrc(onde); toast(`Tabela de Preço: ${regOrc(d).nome}.`); } });
 document.addEventListener('change', ev => { const t = ev.target; if (t.dataset && (t.dataset.oe || t.dataset.oi)) campoOrc(t, true); });
