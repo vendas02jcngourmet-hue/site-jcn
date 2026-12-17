@@ -10,6 +10,8 @@ ARQ = os.environ.get('EMU_ARQUIVOS', '/var/tmp/pgjcn/emu-arquivos'); os.makedirs
 AUTOCONFIRMA = os.environ.get('EMU_AUTOCONFIRMA', '1') == '1'
 VALIDADE = int(os.environ.get('EMU_VALIDADE', '3600'))
 CHAVE = os.environ.get('EMU_CHAVE', 'sb_publishable_teste')
+SECRETA = os.environ.get('EMU_SECRETA', 'sb_secret_teste')          # chave de serviço (só as funções do Supabase usam)
+FUNCOES = dict(x.split('=') for x in os.environ.get('EMU_FUNCOES', '').split(',') if '=' in x)   # nome=porta das funções locais (Deno)
 app = Flask(__name__); TOKENS = {}; REFRESH = {}; trava = threading.Lock()
 LOG = []
 ID = re.compile(r'^[a-z_][a-z0-9_]*$')
@@ -33,6 +35,7 @@ def sql(q, v=None, papel=None, sub=None):
 
 def quem():
     """papel e usuário do pedido, a partir do bilhete (como faz a porta de entrada do Supabase)"""
+    if request.headers.get('apikey') == SECRETA and request.headers.get('Authorization', '') == 'Bearer ' + SECRETA: return 'service_role', None
     if request.headers.get('apikey') != CHAVE and request.args.get('apikey') != CHAVE: abort(Response(json.dumps({'message': 'No API key found in request'}), 401, mimetype='application/json'))
     a = request.headers.get('Authorization', '')
     t = a.replace('Bearer ', '')
@@ -213,7 +216,8 @@ def s_enviar(b, nome):
     lim, tipos = bk.split('|')
     if int(lim) and len(dados) > int(lim): return erro_st(413, 'Payload too large', 'The object exceeded the maximum allowed size')
     if tipos and tipo not in tipos.split(','): return erro_st(415, 'invalid_mime_type', f'mime type {tipo} is not supported')
-    try: sql("insert into storage.objects (bucket_id, name, owner, owner_id, metadata) values (:'b', :'n', nullif(:'u', '')::uuid, nullif(:'u', ''), json_build_object('mimetype', :'t', 'size', :'z')::jsonb)", {'b': b, 'n': nome, 'u': uid or '', 't': tipo, 'z': str(len(dados))}, papel, uid)
+    sobre = " on conflict (bucket_id, name) do update set metadata = excluded.metadata" if request.headers.get('x-upsert') == 'true' else ''
+    try: sql("insert into storage.objects (bucket_id, name, owner, owner_id, metadata) values (:'b', :'n', nullif(:'u', '')::uuid, nullif(:'u', ''), json_build_object('mimetype', :'t', 'size', :'z')::jsonb)" + sobre, {'b': b, 'n': nome, 'u': uid or '', 't': tipo, 'z': str(len(dados))}, papel, uid)
     except ErroPG as e:
         if e.code == '23505': return erro_st(409, 'Duplicate', 'The resource already exists')
         if e.code == '42501': return erro_st(403, 'Unauthorized', 'new row violates row-level security policy')
@@ -227,6 +231,23 @@ def s_baixar(b, nome):
     r = sql("select metadata->>'mimetype' from storage.objects where bucket_id = :'b' and name = :'n'", {'b': b, 'n': nome}, papel, uid)
     if not r: return erro_st(404, 'not_found', 'Object not found')
     return Response(open(onde_fica(b, nome), 'rb').read(), 200, mimetype=r)
+
+@app.get('/storage/v1/object/<b>/<path:nome>')
+def s_baixar_servico(b, nome):
+    papel, uid = quem()
+    if papel != 'service_role': return erro_st(400, 'not_found', 'Object not found')
+    return s_baixar(b, nome)
+
+@app.route('/functions/v1/<fn>', methods=['POST', 'GET', 'OPTIONS'])
+def funcoes(fn):
+    """repassa para a função do Supabase rodando localmente no Deno (como o Supabase faz em /functions/v1)"""
+    import urllib.request, urllib.error
+    if fn not in FUNCOES: return j({'msg': 'Function not found'}, 404)
+    url = f'http://127.0.0.1:{FUNCOES[fn]}/' + ('?' + request.query_string.decode() if request.query_string else '')
+    h = {k: v for k, v in request.headers.items() if k.lower() in ('authorization', 'apikey', 'content-type', 'x-wpp-segredo', 'x-hub-signature-256')}
+    rq = urllib.request.Request(url, data=request.get_data() if request.method == 'POST' else None, headers=h, method=request.method)
+    try: r = urllib.request.urlopen(rq, timeout=60); return Response(r.read(), r.status, content_type=r.headers.get('Content-Type'))
+    except urllib.error.HTTPError as e: return Response(e.read(), e.code, content_type=e.headers.get('Content-Type'))
 
 @app.get('/storage/v1/object/public/<b>/<path:nome>')
 def s_publico(b, nome):

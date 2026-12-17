@@ -69,7 +69,7 @@ function vOrcEditor(u, d) {
   const so = !podeOrc(d, u) || !!d.pedido_id, c = d.cliente, ped = d.pedido_id && state.pedidos.find(p => p.id === d.pedido_id);
   const cc = (k, t, extra = '') => `<label class="field"><span>${t}</span><input data-oc="${k}" value="${esc(c[k])}" ${extra} ${so ? 'disabled' : ''}></label>`;
   const fechando = d.fechando && !so;
-  return `<div class="bar" style="margin:0 0 6px"><button class="linkbtn" data-act="oe-voltar">← Voltar para os orçamentos</button></div>
+  return `<div class="bar" style="margin:0 0 6px">${d.wpp ? '<button class="linkbtn" data-act="wz-orc-voltar">← Voltar para a conversa do WhatsApp</button>' : '<button class="linkbtn" data-act="oe-voltar">← Voltar para os orçamentos</button>'}</div>
   <h1>${d.id ? `Orçamento nº ${esc(d.numero)}` : 'Novo orçamento'} ${d.id ? chipOrc(d.situacao) : ''}</h1>
   <p class="sub">${d.id ? `Feito em ${dataBR(diaDe(d.criado_em))} por ${esc(nomeVendOrc(d.vendedor_id))}.` : 'Escolha o cliente, os produtos e as condições. Depois salve e gere o PDF para o cliente.'}
     ${d.pedido_id ? ` <b>Fechado${d.fechado_em ? ' em ' + dataBR(diaDe(d.fechado_em)) : ''}: virou o ${ped ? `<button class="linkbtn" data-act="abrir-pedido" data-id="${esc(ped.id)}">pedido nº ${esc(ped.numero)}</button>` : 'pedido'}, que segue para o faturamento.</b>` : ''}</p>
@@ -91,6 +91,7 @@ function vOrcEditor(u, d) {
   ${fechando ? painelFechar(d) : ''}
   <p class="err" role="alert" id="oeErro" ${d.erro ? '' : 'hidden'}>${esc(d.erro || '')}</p>
   <div class="bar oe-acoes">${so ? '' : `<button class="btn" data-act="oe-salvar">${d.id ? 'Salvar orçamento' : 'Criar orçamento'}</button>`}
+    ${d.wpp && !so ? `<button class="btn ok" data-act="wz-orc-enviar-ed">${d.id ? 'Salvar e enviar PDF pelo WhatsApp' : 'Criar e enviar PDF pelo WhatsApp'}</button>` : ''}
     <button class="btn ghost" data-act="oe-pdf">Gerar PDF</button>
     ${'share' in navigator ? '<button class="btn ghost" data-act="oe-share">Compartilhar PDF</button>' : ''}
     ${soDig(c.telefone).length >= 10 && d.id ? `<a class="btn ghost" href="https://wa.me/55${esc(soDig(c.telefone))}?text=${encodeURIComponent(`Olá${c.contato ? ', ' + c.contato : ''}! Segue o orçamento nº ${d.numero} da ${empresa().nome}, no valor de ${brl(totalOrc(d))}. Vou enviar o PDF aqui na conversa.`)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
@@ -202,7 +203,7 @@ async function salvarOrcEd(silencioso) {
   if (m) { d.erro = m; if (/motivo/.test(m)) d.aba = 'motivo'; renderApp(); const x = $('#oeErro'); if (x) x.scrollIntoView({ block: 'center' }); return null; }
   try { localStorage.setItem(CONTATO_VEND, d.vendedor_contato.trim()); } catch (e) { }
   const r = await API.salvarOrcamento(corpoOrcCompleto(d)), o = orcDe(r.id);
-  ui.orcEd = o ? { ...edDeOrc(o), pick: d.pick } : d; if (!silencioso) toast(d.id ? 'Orçamento salvo.' : `Orçamento nº ${r.numero} criado.`);
+  ui.orcEd = o ? { ...edDeOrc(o), pick: d.pick, wpp: d.wpp } : d; if (!silencioso) toast(d.id ? 'Orçamento salvo.' : `Orçamento nº ${r.numero} criado.`);
   renderApp(); return o;
 }
 
