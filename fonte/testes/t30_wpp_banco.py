@@ -24,7 +24,8 @@ _, e = tenta('elaine@jcn.test', """select wpp_salvar_config('{"ativo": false}')"
 como('elaine@jcn.test', """select registrar_ligacao('{"telefone":"(17) 99111-2222","loja":"Casa das Panelas","cidade":"Catanduva","uf":"SP","resultado":"interessado","tratativa":"Pediu tabela"}')""")
 # --- 1ª mensagem: a Meta manda o celular antigo SEM o 9 (551791112222)
 w1 = 'wamid.PRIMEIRA'
-entregar(aviso([texto('551791112222', 'Oi, quero um orçamento de fogão', w1)], nomes={'551791112222': 'João da Casa'}))
+P1 = aviso([texto('551791112222', 'Oi, quero um orçamento de fogão', w1)], nomes={'551791112222': 'João da Casa'})
+entregar(P1)
 cv = banco("select id from wpp_conversas")
 ok(banco("select telefone from wpp_contatos") == '5517991112222', 'telefone normalizado com DDI 55 e o 9 do celular')
 ok(banco("select p.loja from wpp_contatos c join prospects p on p.id = c.prospect_id") == 'CASA DAS PANELAS', 'achou o possível cliente pelo telefone, sem duplicar cadastro')
@@ -39,7 +40,7 @@ ok('Conversa nova' in tg and 'CASA DAS PANELAS' in tg and 'ELAINE' in tg, 'aviso
 
 # --- webhook duplicado: o mesmo aviso, e a mesma mensagem em outro aviso
 antes = banco("select count(*) from wpp_mensagens")
-entregar(aviso([texto('551791112222', 'Oi, quero um orçamento de fogão', w1)], nomes={'551791112222': 'João da Casa'}))
+entregar(P1)                                                         # a Meta reenvia exatamente o mesmo corpo
 ok(banco("select count(*) from wpp_webhook_eventos") == '1', 'aviso idêntico repetido pela Meta: guardado uma vez só')
 p2 = aviso([texto('551791112222', 'Oi, quero um orçamento de fogão', w1)]); p2['entry'][0]['changes'][0]['value']['extra'] = 1
 entregar(p2)
