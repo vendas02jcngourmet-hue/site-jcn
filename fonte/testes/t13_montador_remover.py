@@ -2,6 +2,7 @@
 import sys; sys.path.insert(0, '/home/claude/real/testes')
 from base import *
 srv = subir()
+banco('delete from regioes_preco')        # sem acréscimo por região: aqui vale a tabela pura (a região tem o t27)
 pid = lambda c: banco(f"select id from produtos where codigo = '{c}'")
 nf = lambda c: banco(f"select count(*) from fotos_produto f join produtos p on p.id = f.produto_id where p.codigo = '{c}'")
 try:

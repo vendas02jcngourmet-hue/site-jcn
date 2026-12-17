@@ -249,5 +249,6 @@ document.addEventListener('input', ev => {
 document.addEventListener('change', ev => {
   const t = ev.target, d = ui.orcEd; if (!t.dataset) return;
   if (d && t.dataset.ox) d[t.dataset.ox] = t.value;
+  if (d && t.dataset.oc === 'cidade' && regioes().length) regiaoNaTela(d, 'oe');      // outra cidade/UF: a região do orçamento pode mudar
   if (t.dataset.emp && eu() && eu().papel === 'admin') { state.conteudo.empresa = { ...empresa(), [t.dataset.emp]: t.value.trim() }; salvar('conteudo'); toast('Dados da empresa salvos.'); }
 });

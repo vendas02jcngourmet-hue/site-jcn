@@ -18,7 +18,7 @@ function modelos(lista) { const m = new Map(); lista.forEach(x => { const p = x.
 // (na loja, só os que o administrador liberou, pelo valor da conta).
 function fornosDe(p, ctx, u) {
   const lib = ctx === 'loja' ? ((u || {}).liberados || {}) : null;
-  return (p.fornos || []).map(prod).filter(f => f && f.ativo && !f.fora && (cat(f.cat) || {}).ativa && (lib ? lib[f.id] > 0 : ctx === 'site' ? precoSite(f) > 0 : f.preco > 0)).map(f => ({ p: f, preco: lib ? lib[f.id] : ctx === 'site' ? precoSite(f) : f.preco }));
+  return (p.fornos || []).map(prod).filter(f => f && f.ativo && !f.fora && (cat(f.cat) || {}).ativa && (lib ? lib[f.id] > 0 : ctx === 'site' ? precoSite(f) > 0 : f.preco > 0)).map(f => ({ p: f, preco: lib ? lib[f.id] : ctx === 'site' ? precoSite(f) : ctx === 'venda' ? comPct(f.preco, pctVenda()) : f.preco }));
 }
 const nomeForno = (f, curto) => f.nome.replace(/^Forno avulso\s+/i, '').replace(curto ? /\s*\(Perfil \d\)$/ : /^$/, '').replace(/^./, c => c.toUpperCase());   // na ficha do fogão o Perfil já está no título
 const rotuloOpcoes = (varias, forno) => varias ? (forno ? 'Escolher grelha e forno' : 'Escolher a grelha') : 'Adicionar, com ou sem forno';
@@ -52,7 +52,7 @@ function chipsFogao(lista, f, act, extra = '') {
 }
 const ONDE = { loja: ['Adicionar ao carrinho', 'no carrinho'], site: ['Adicionar à sacola', 'na sacola'], venda: ['Adicionar ao orçamento', 'no orçamento'] };
 const NAV = {
-  admin: [['produtos', 'Produtos'], ['categorias', 'Categorias'], ['conteudo', 'Site e galeria'], ['catalogo', 'Tabela de preços'], ['lojas', 'Contas e-commerce'], ['orcamentos', 'Orçamentos'], ['pedidos', 'Pedidos'], ['financeiro', 'Financeiro'], ['ligacoes', 'Ligações'], ['clientes', 'Possíveis clientes'], ['rel-lig', 'Relatório de ligações'], ['galeria', 'Galeria de fotos'], ['rh', 'Currículos (RH)'], ['rh-agenda', 'Reuniões do RH'], ['avisos', 'Avisos no Telegram'], ['usuarios', 'Usuários']],
+  admin: [['produtos', 'Produtos'], ['categorias', 'Categorias'], ['conteudo', 'Site e galeria'], ['catalogo', 'Tabela de preços'], ['regioes', 'Preços por região'], ['lojas', 'Contas e-commerce'], ['orcamentos', 'Orçamentos'], ['pedidos', 'Pedidos'], ['financeiro', 'Financeiro'], ['ligacoes', 'Ligações'], ['clientes', 'Possíveis clientes'], ['rel-lig', 'Relatório de ligações'], ['galeria', 'Galeria de fotos'], ['rh', 'Currículos (RH)'], ['rh-agenda', 'Reuniões do RH'], ['avisos', 'Avisos no Telegram'], ['usuarios', 'Usuários']],
   vendedor: [['catalogo', 'Catálogo e preços'], ['orcamentos', 'Orçamentos'], ['pedidos', 'Pedidos'], ['ligacoes', 'Ligações'], ['clientes', 'Possíveis clientes'], ['lojas', 'Contas e-commerce'], ['galeria', 'Galeria de fotos']],
   representante: [['catalogo', 'Catálogo e preços'], ['orcamentos', 'Orçamentos'], ['pedidos', 'Meus pedidos'], ['galeria', 'Galeria de fotos']],
   financeiro: [['financeiro', 'Financeiro'], ['pedidos', 'Pedidos']],
@@ -87,7 +87,15 @@ const eu = () => state.usuarios.find(u => u.id === sessao && u.ativo) || null;
 const user = id => state.usuarios.find(u => u.id === id);
 const chip = ([t, c]) => `<span class="chip ${c}">${esc(t)}</span>`;
 const kb = n => n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
-const precoTxt = v => v > 0 ? brl(v) : 'A definir';   // o catálogo não traz preços: zero é "ainda sem preço"
+const precoTxt = v => v > 0 ? brl(v) : 'A definir';
+// Acréscimo por região: cada produto tem um preço só (a tabela) e cada região soma a sua % (atualização 13 do banco).
+const regioes = () => state.regioes || [];
+const regiaoDaUF = uf => regioes().find(r => r.ufs.includes(String(uf || '').trim().toUpperCase())) || null;
+const comPct = (v, pct) => v > 0 ? Math.round(v * (1 + (pct || 0) / 100) * 100) / 100 : 0;
+const pctTxt = n => (n > 0 ? '+' : n < 0 ? '−' : '') + String(Math.abs(n)).replace('.', ',') + '%';
+const ufDeCidade = t => { const m = String(t || '').trim().match(/(?:^|[\s\/,-])([A-Za-z]{2})\.?\s*$/); return m && UFS.includes(m[1].toUpperCase()) ? m[1].toUpperCase() : ''; };
+const regVenda = () => regioes().find(r => r.id === ui.regVenda) || null;            // região escolhida em "Catálogo e preços"
+const pctVenda = () => (regVenda() || {}).pct || 0;   // o catálogo não traz preços: zero é "ainda sem preço"
 const totalPedido = p => p.itens.reduce((s, i) => s + i.qtd * i.preco, 0);
 const novoPedidoVazio = () => ({ cliente: { nome: '', doc: '', cidade: '' }, itens: [], obs: '', comprovante: null, forma: 'pix', dias: [] });
 
@@ -110,7 +118,7 @@ function renderApp() {
   const u = eu(), app = $('#app');
   if (!u) { app.innerHTML = vLogin(); $('.login-art').style.backgroundImage = `url(${IMG.cover})`; return; }
   const nav = NAV[u.papel] || NAV.vendedor; if (!nav.find(n => n[0] === ui.view)) ui.view = nav[0][0];
-  const views = { produtos: vProdutos, categorias: vCategorias, conteudo: vConteudo, catalogo: vCatalogo, lojas: vLojas, loja: vLoja, carrinho: vCarrinho, 'novo-pedido': vNovoPedido, orcamentos: vOrcamentos, pedidos: vPedidos, financeiro: vFinanceiro, usuarios: vUsuarios, galeria: vGaleria, rh: vRH, 'rh-agenda': vAgendaRH, 'rh-equipe': vEquipeRH, avisos: vAvisos, ligacoes: vLigacoes, clientes: vClientes, 'rel-lig': vRelLig };
+  const views = { produtos: vProdutos, categorias: vCategorias, conteudo: vConteudo, catalogo: vCatalogo, regioes: vRegioes, lojas: vLojas, loja: vLoja, carrinho: vCarrinho, 'novo-pedido': vNovoPedido, orcamentos: vOrcamentos, pedidos: vPedidos, financeiro: vFinanceiro, usuarios: vUsuarios, galeria: vGaleria, rh: vRH, 'rh-agenda': vAgendaRH, 'rh-equipe': vEquipeRH, avisos: vAvisos, ligacoes: vLigacoes, clientes: vClientes, 'rel-lig': vRelLig };
   const selo = id => { const n = id === 'carrinho' ? qtdCarrinho() : (id === 'pedidos' || id === 'financeiro') && ehFin(u) ?  state.pedidos.filter(p => id === 'financeiro' ? ehBoleto(p) && paraConferir(p) : paraConferir(p)).length : 0; return n ? `<span class="badge" aria-label="${n} ${id === 'carrinho' ? 'no carrinho' : id === 'financeiro' ? 'boletos para aprovar' : 'com pagamento para conferir'}">${n}</span>` : ''; };
   app.innerHTML = `<div class="shell">
     <aside class="side">
@@ -276,13 +284,18 @@ function vCatalogo(u) {
   const ff = ui.ffVenda || (ui.ffVenda = { bocas: '', perfil: '' }), achados = filtrarFogao(achados0, ff);
   const gs = new Set(achados.map(p => p.grupo).filter(Boolean)), lista = todos.filter(p => achados.includes(p) || gs.has(p.grupo));   // achou uma grelha, mostra o fogão com as duas
   const ms = modelos(lista); let sub = '';
-  return `<h1>${u.papel === 'admin' ? 'Tabela de preços' : 'Catálogo e preços'}</h1><p class="sub">Tabela de preços JCN de julho de 2026. Abra um produto para ver a ficha; nos fogões com duas grelhas, a escolha entre ferro fundido e aço carbono aparece ali, junto com o forno, que é opcional.</p>
+  if (ui.regVenda && !regVenda()) ui.regVenda = '';
+  const rg = regVenda(), pv = v => comPct(v, pctVenda()), comReg = regioes().length && !repCat();
+  return `<h1>${u.papel === 'admin' ? 'Tabela de preços' : 'Catálogo e preços'}</h1><p class="sub">Tabela de preços JCN de julho de 2026${comReg ? ', com o acréscimo da região escolhida' : ''}. Abra um produto para ver a ficha; nos fogões com duas grelhas, a escolha entre ferro fundido e aço carbono aparece ali, junto com o forno, que é opcional.</p>
   ${chipsCats(cats, ui.catVenda, 'cat-venda')}
   <div class="bar">
-    <label class="sr" for="bv">Buscar</label><input id="bv" class="inp" style="width:min(16rem,100%)" type="search" placeholder="Buscar por nome ou código" data-chg="busca-venda" value="${esc(ui.buscaVenda || '')}"></div>
+    <label class="sr" for="bv">Buscar</label><input id="bv" class="inp" style="width:min(16rem,100%)" type="search" placeholder="Buscar por nome ou código" data-chg="busca-venda" value="${esc(ui.buscaVenda || '')}">
+    ${comReg ? `<label class="sr" for="regVenda">Preços para a região</label><select id="regVenda" class="inp" style="width:auto;max-width:100%" data-chg="reg-venda">
+      <option value="">Preço padrão (tabela, sem acréscimo)</option>${regioes().map(r => `<option value="${esc(r.id)}" ${rg && rg.id === r.id ? 'selected' : ''}>${esc(r.nome)} (${pctTxt(r.pct)})${r.ufs.length ? ' · ' + esc(r.ufs.join(', ')) : ''}</option>`).join('')}</select>` : ''}</div>
+  ${rg ? `<p class="note" style="margin:-4px 0 10px">Preços para <b>${esc(rg.nome)}</b>: tabela ${pctTxt(rg.pct)}.</p>` : ''}
   ${chipsFogao(achados0, ff, 'ff-venda')}
   <p class="note" style="margin:-4px 0 12px">${ms.length} ${ms.length === 1 ? 'produto' : 'produtos'}, ${lista.length} ${lista.length === 1 ? 'código' : 'códigos'}.</p>
-  ${ms.length ? `<div class="cards">${ms.map(g => { const p = g[0], varias = g.length > 1, ids = g.map(x => x.id).join(','), com = g.map(x => x.preco).filter(v => v > 0), fo = com.length && fornosDe(p, 'venda', u).length;
+  ${ms.length ? `<div class="cards">${ms.map(g => { const p = g[0], varias = g.length > 1, ids = g.map(x => x.id).join(','), com = g.map(x => pv(x.preco)).filter(v => v > 0), fo = com.length && fornosDe(p, 'venda', u).length;
     let titulo = '';                                                   // com a categoria filtrada, os subgrupos da tabela viram títulos
     if (ui.catVenda && !q && (p.sub || '') !== sub) { sub = p.sub || ''; if (sub) titulo = `<h2 class="subh">${esc(sub)}</h2>`; }
     return titulo + `<div class="card"><button class="ph" data-act="ficha" data-ids="${esc(ids)}" data-ctx="venda" aria-label="Abrir ${esc(p.nome)}">${fotoDe(p)}</button>
@@ -293,10 +306,34 @@ function vCatalogo(u) {
              : `<button class="btn ghost sm" data-act="add-ao-pedido" data-id="${esc(p.id)}" ${p.preco > 0 ? '' : 'disabled'}>${p.preco > 0 ? 'Adicionar ao orçamento' : 'Sem preço na tabela'}</button>`}</div>`; }).join('')}</div>`
   : `<div class="empty">Nenhum produto com este filtro.</div>`}`;
 }
+/* ---------- administração: acréscimo por região (estado) ---------- */
+function vRegioes() {
+  const ed = ui.regEd || (ui.regEd = regioes().map(r => ({ id: r.id, nome: r.nome, pct: r.pct, ufs: r.ufs.join(', ') })));
+  const usados = new Set(ed.flatMap(r => String(r.ufs).toUpperCase().split(/[^A-Z]+/).filter(Boolean))), sem = UFS.filter(u => !usados.has(u));
+  const z = state.catalogo.produtos.find(p => p.ativo && p.preco > 0 && p.cat !== 'colors') || state.catalogo.produtos.find(p => p.preco > 0), loja = state.conteudo.loja || {};
+  return `<h1>Preços por região</h1><p class="sub">Cada produto tem um preço só, o da Tabela de preços (preço padrão). Cada região soma a sua porcentagem a esse preço.
+    No orçamento, o preço sugerido segue o estado do cliente. Em "Catálogo e preços", o vendedor escolhe a região para ver os preços dela.</p>
+  ${ui.regAviso ? `<p class="err" role="alert">${esc(ui.regAviso)}</p>` : ''}
+  <div class="panel"><div class="tbl-wrap"><table class="tbl" id="tblRegioes" style="min-width:640px"><thead><tr><th style="width:26%">Região</th><th style="width:8.5rem">Acréscimo (%)</th><th style="width:38%">Estados (siglas)</th><th class="num">${z ? 'Exemplo' : ''}</th><th></th></tr></thead><tbody>
+    ${ed.map((r, i) => `<tr><td><input class="inp" style="width:100%" aria-label="Nome da região ${i + 1}" data-reg="nome" data-i="${i}" value="${esc(r.nome)}"></td>
+      <td><input class="inp" style="width:100%" type="number" step="0.5" min="-90" max="500" inputmode="decimal" aria-label="Acréscimo da região ${i + 1}" data-reg="pct" data-i="${i}" value="${esc(r.pct)}"></td>
+      <td><input class="inp" style="width:100%" aria-label="Estados da região ${i + 1}" placeholder="Ex.: MG, RJ, ES (em branco: só para escolher no catálogo)" data-reg="ufs" data-i="${i}" value="${esc(r.ufs)}"></td>
+      <td class="num note">${z ? brl(comPct(z.preco, +r.pct || 0)) : ''}</td>
+      <td><button class="btn ghost sm" data-act="reg-rem" data-i="${i}" aria-label="Tirar a região ${i + 1}">×</button></td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="note" style="margin:10px 0 0">${sem.length ? `Estados sem região (pagam o preço padrão): <b>${sem.join(', ')}</b>.` : 'Todos os estados estão em uma região.'}
+      Use número negativo para desconto (ex.: -5 para colaborador).${z ? ` Exemplo: ${esc(z.nome)}, ${brl(z.preco)} na tabela.` : ''}</p>
+    <div class="bar" style="margin:12px 0 0"><button class="btn ghost sm" data-act="reg-add">Adicionar região</button><span style="flex:1"></span>
+      <button class="btn ghost" data-act="reg-desfazer">Desfazer mudanças</button><button class="btn" data-act="reg-salvar">Salvar regiões</button></div></div>
+  <div class="panel"><h2>Loja do site e contas de e-commerce</h2><p class="note" style="margin:0">A loja do site (consumidor final) usa a tabela ${loja.acrescimo == null ? '' : '<b>' + pctTxt(Number(loja.acrescimo) || 0) + '</b>'}, em Site e galeria. As lojas de e-commerce têm valores próprios, em Contas e-commerce; a região não muda esses valores.</p></div>`;
+}
+function lerRegioes() {                                               // o que está nos campos, para gravar ou redesenhar sem perder a digitação
+  document.querySelectorAll('[data-reg]').forEach(t => { const r = ui.regEd[+t.dataset.i]; if (r) r[t.dataset.reg] = t.value; });
+}
 /* Ficha do produto: aparece ao abrir um cartão. Se o fogão tem as duas grelhas, é aqui que se escolhe. */
 function fichaOpcoes(dr, u) {                                          // variantes que quem abriu pode comprar, pelo preço que vale para essa pessoa
   const lib = dr.ctx === 'loja' ? (u.liberados || {}) : null, site = dr.ctx === 'site';      // no site: só o que tem preço, pela tabela + acréscimo
-  return dr.ids.map(prod).filter(p => p && p.ativo && (!lib || lib[p.id] > 0) && (!site || (precoSite(p) > 0 && (cat(p.cat) || {}).ativa))).map(p => ({ p, preco: lib ? lib[p.id] : site ? precoSite(p) : p.preco }));
+  return dr.ids.map(prod).filter(p => p && p.ativo && (!lib || lib[p.id] > 0) && (!site || (precoSite(p) > 0 && (cat(p.cat) || {}).ativa))).map(p => ({ p, preco: lib ? lib[p.id] : site ? precoSite(p) : comPct(p.preco, pctVenda()) }));
 }
 function dFicha(dr, u) {
   const ops = fichaOpcoes(dr, u);
@@ -531,7 +568,7 @@ function porNoPedido(id, q) {                                         // "Adicio
   const d = ui.orcEd && !ui.orcEd.pedido_id ? ui.orcEd : (ui.orcEd = novoOrcEd());
   d.itens = d.itens.filter(i => i.produto_id || (i.descricao || '').trim());
   const ja = d.itens.find(i => i.produto_id === id);
-  if (ja) ja.quantidade = Math.min(9999, (+ja.quantidade || 0) + q); else d.itens.push({ produto_id: p.id, descricao: rotulo(p), codigo: p.codigo || '', quantidade: q, preco_unit: p.preco || 0 });
+  if (ja) ja.quantidade = Math.min(9999, (+ja.quantidade || 0) + q); else d.itens.push({ produto_id: p.id, descricao: rotulo(p), codigo: p.codigo || '', quantidade: q, preco_unit: comPct(p.preco, pctOrc(d, 'oe')) });
 }
 const pedidoAberto = () => ui.drawer && state.pedidos.find(p => p.id === ui.drawer.id);
 const acts = {
@@ -618,6 +655,26 @@ const acts = {
   },
   'remover-linha': () => { const id = ui.drawer.draft.id; state.conteudo.linhas = state.conteudo.linhas.filter(l => l.id !== id); salvar('conteudo'); fecharDrawer(); renderApp(); toast('Linha removida.'); },
   'gal-rem': e => { state.conteudo.galeria.splice(+e.dataset.i, 1); salvar('conteudo'); renderApp(); },
+  // preços por região (administração)
+  'reg-add': () => { lerRegioes(); ui.regEd.push({ id: '', nome: '', pct: 0, ufs: '' }); ui.regAviso = ''; renderApp(); const ins = document.querySelectorAll('[data-reg=nome]'); if (ins.length) ins[ins.length - 1].focus(); },
+  'reg-rem': e => { lerRegioes(); ui.regEd.splice(+e.dataset.i, 1); ui.regAviso = ''; renderApp(); },
+  'reg-desfazer': () => { ui.regEd = null; ui.regAviso = ''; renderApp(); },
+  'reg-salvar': async () => {
+    if (eu().papel !== 'admin' || ui.ocupado) return; lerRegioes();
+    const lista = ui.regEd.map(r => ({ id: r.id, nome: String(r.nome).trim(), pct: Math.round(parseFloat(String(r.pct).replace(',', '.')) * 100) / 100, ufs: [...new Set(String(r.ufs).toUpperCase().split(/[^A-Z]+/).filter(Boolean))] }));
+    const visto = {}; let erro = '';
+    for (const r of lista) {
+      if (!r.nome) { erro = 'Dê um nome para cada região.'; break; }
+      if (!isFinite(r.pct) || r.pct < -90 || r.pct > 500) { erro = `Confira a porcentagem de "${r.nome}".`; break; }
+      const errada = r.ufs.find(u => !UFS.includes(u)); if (errada) { erro = `"${errada}" não é um estado. Use a sigla, como SP ou MG.`; break; }
+      const dupla = r.ufs.find(u => visto[u]); if (dupla) { erro = `O estado ${dupla} está em "${visto[dupla]}" e em "${r.nome}". Deixe em uma só.`; break; }
+      r.ufs.forEach(u => { visto[u] = r.nome; });
+    }
+    if (erro) { ui.regAviso = erro; return renderApp(); }
+    ui.ocupado = true;
+    try { await API.salvarRegioes(lista); ui.regEd = null; ui.regAviso = ''; renderApp(); toast('Regiões salvas. Os orçamentos novos já usam estes valores.'); }
+    catch (err) { ui.regAviso = msgErro(err); renderApp(); } finally { ui.ocupado = false; }
+  },
   // catálogo e pedido
   'add-ao-pedido': e => {
     if (!(prod(e.dataset.id).preco > 0)) return toast('Este produto ainda não tem preço na tabela.');
@@ -745,6 +802,7 @@ const chgs = {
   'item-prod': e => { ui.pedido.itens[+e.dataset.i].produto = e.value; renderApp(); },
   'item-qtd': e => { ui.pedido.itens[+e.dataset.i].qtd = Math.max(1, parseInt(e.value, 10) || 1); renderApp(); },
   'busca-venda': e => { ui.buscaVenda = e.value; renderApp(); },
+  'reg-venda': e => { ui.regVenda = e.value; renderApp(); },
   'ficha-qtd': e => { ui.drawer.qtd = Math.min(999, Math.max(1, parseInt(e.value, 10) || 1)); e.value = ui.drawer.qtd; }
 };
 const ehPDF = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');

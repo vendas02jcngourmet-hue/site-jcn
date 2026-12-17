@@ -3,6 +3,7 @@ import sys; sys.path.insert(0, '/home/claude/real/testes')
 from base import *
 import urllib.error
 srv = subir()
+banco('delete from regioes_preco')        # sem acréscimo por região: aqui vale a tabela pura (a região tem o t27)
 def conta(nome, email, papel, senha):
     banco(f"insert into auth.users (email, encrypted_password, email_confirmed_at) values ('{email}', crypt('{senha}', gen_salt('bf', 4)), now())")
     banco(f"insert into perfis (id, nome, email, papel, empresa) select id, '{nome}', email, '{papel}', 'JCN Gourmet' from auth.users where email = '{email}'")
