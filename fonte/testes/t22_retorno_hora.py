@@ -2,6 +2,7 @@
 import sys, urllib.error; sys.path.insert(0, '/home/claude/real/testes')
 from base import *
 srv = subir()
+banco('alter table prospects disable trigger prospects_maiusculas; alter table perfis disable trigger perfis_maiusculas')   # este teste usa nomes com minúsculas; as maiúsculas têm o t29
 def conta(nome, email, papel, senha):
     banco(f"insert into auth.users (email, encrypted_password, email_confirmed_at) values ('{email}', crypt('{senha}', gen_salt('bf', 4)), now())")
     banco(f"insert into perfis (id, nome, email, papel, empresa) select id, '{nome}', email, '{papel}', 'JCN Gourmet' from auth.users where email = '{email}'")
