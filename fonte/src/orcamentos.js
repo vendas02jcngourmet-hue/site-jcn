@@ -75,7 +75,8 @@ function vOrcEditor(u, d) {
     ${d.pedido_id ? ` <b>Fechado${d.fechado_em ? ' em ' + dataBR(diaDe(d.fechado_em)) : ''}: virou o ${ped ? `<button class="linkbtn" data-act="abrir-pedido" data-id="${esc(ped.id)}">pedido nº ${esc(ped.numero)}</button>` : 'pedido'}, que segue para o faturamento.</b>` : ''}</p>
   <div class="panel"><h2>Cliente</h2>
     <div class="grid3">${cc('nome', 'Nome ou razão social *', 'maxlength="160"')}${cc('doc', 'CPF ou CNPJ', 'inputmode="numeric" maxlength="20"')}${cc('contato', 'Contato (comprador)', 'maxlength="120"')}
-      ${cc('telefone', 'Telefone / WhatsApp', 'inputmode="tel"')}${cc('email', 'E-mail', 'type="email"')}${cc('cidade', 'Cidade/UF', 'placeholder="Ex.: Catanduva/SP"')}</div></div>
+      ${cc('telefone', 'Telefone / WhatsApp', 'inputmode="tel"')}${cc('email', 'E-mail', 'type="email"')}${cc('cidade', 'Cidade/UF', 'placeholder="Ex.: Catanduva/SP"')}</div>
+    <div style="margin-top:14px">${notaRegiao(d, 'oe', so)}</div></div>
   <div class="panel"><h2>Produtos</h2>
     ${orcEditor(d, 'oe', so)}</div>
   <div class="panel"><h2>Condições</h2>

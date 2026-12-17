@@ -36,8 +36,8 @@ function notaRegiao(d, onde, so) {
   const uf = ufOrc(d, onde), r = regOrc(d, onde), pct = r.pct || 0, daUF = uf ? regiaoDaUF(uf) || PADRAO : null;
   const fora = d.itens.filter(i => i.produto_id && prod(i.produto_id) && prod(i.produto_id).preco > 0 && Math.abs((+i.preco_unit || 0) - comPct(prod(i.produto_id).preco, pct)) > 0.004);
   return `<div class="orc-reg" data-onde="${onde}" style="margin:0 0 12px">
-    <p class="leg" style="margin:0 0 6px"><b>Região do preço</b></p>
-    <div class="pk-cats" role="group" aria-label="Região do preço">${[PADRAO, ...regioes()].map(x => `<button class="chip${x.id === r.id ? ' on' : ''}" data-act="orc-reg" data-id="${esc(x.id)}" data-onde="${onde}" aria-pressed="${x.id === r.id}" ${so ? 'disabled' : ''}>${esc(x.id === PADRAO.id ? 'Padrão' : x.nome)}</button>`).join('')}</div>
+    <p class="leg" style="margin:0 0 6px"><b>Região</b></p>
+    <div class="pk-cats" role="group" aria-label="Região">${[PADRAO, ...regioes()].map(x => `<button class="chip${x.id === r.id ? ' on' : ''}" data-act="orc-reg" data-id="${esc(x.id)}" data-onde="${onde}" aria-pressed="${x.id === r.id}" ${so ? 'disabled' : ''}>${esc(x.id === PADRAO.id ? 'Padrão' : x.nome)}</button>`).join('')}</div>
     <p class="note" style="margin:4px 0 0">${uf ? `Cliente de <b>${esc(uf)}</b>${daUF.id === r.id ? ': região do estado dele.' : `: a região do estado é <b>${esc(daUF.nome)}</b>.`}` : 'Escolha a região, ou coloque a cidade como "Cidade/UF" para usar a do cliente.'}
       Ao trocar a região, os preços dos itens mudam junto.
       ${fora.length && !so ? ` <button class="linkbtn" data-act="orc-reg-aplicar" data-onde="${onde}">Atualizar ${fora.length === 1 ? 'o preço de 1 item' : `os preços de ${fora.length} itens`} para ${esc(r.nome)}</button>` : ''}</p></div>`;
@@ -83,7 +83,7 @@ function orcEditor(d, onde, so) {
   return `<div class="tabs orc-abas" role="tablist">
       <button role="tab" aria-selected="${aba === 'itens'}" data-act="orc-aba" data-aba="itens" data-onde="${onde}">Itens do orçamento</button>
       <button role="tab" aria-selected="${aba === 'motivo'}" data-act="orc-aba" data-aba="motivo" data-onde="${onde}">Por que não fechou${d.situacao === 'nao_concluido' ? ' •' : ''}</button></div>
-    ${aba === 'itens' ? `${notaRegiao(d, onde, so)}${itensV.length ? `<div class="orc-itens">${linhas}</div>` : `<p class="note" style="margin:0 0 8px">Nenhum item ainda. Escolha os produtos abaixo.</p>`}
+    ${aba === 'itens' ? `${onde === 'oe' ? '' : notaRegiao(d, onde, so)}${itensV.length ? `<div class="orc-itens">${linhas}</div>` : `<p class="note" style="margin:0 0 8px">Nenhum item ainda. Escolha os produtos abaixo.</p>`}
       ${so ? '' : montador(d, onde)}
       <p class="orc-total">Total <b id="${id('orcTotal')}">${brl(totalOrc(d))}</b></p>
       <div class="grid2"><label class="field"><span>Válido até</span><input type="date" data-oe="validade" data-onde="${onde}" value="${esc(d.validade)}" ${dis}></label>
