@@ -830,8 +830,8 @@ function vCatalogo(u) {
   <div class="bar">
     <label class="sr" for="bv">Buscar</label><input id="bv" class="inp" style="width:min(16rem,100%)" type="search" placeholder="Buscar por nome ou código" data-chg="busca-venda" value="${esc(ui.buscaVenda || '')}">
     ${comReg ? `<label class="sr" for="regVenda">Preços para a região</label><select id="regVenda" class="inp" style="width:auto;max-width:100%" data-chg="reg-venda">
-      <option value="">Preço padrão (tabela, sem acréscimo)</option>${regioes().map(r => `<option value="${esc(r.id)}" ${rg && rg.id === r.id ? 'selected' : ''}>${esc(r.nome)} (${pctTxt(r.pct)})${r.ufs.length ? ' · ' + esc(r.ufs.join(', ')) : ''}</option>`).join('')}</select>` : ''}</div>
-  ${rg ? `<p class="note" style="margin:-4px 0 10px">Preços para <b>${esc(rg.nome)}</b>: tabela ${pctTxt(rg.pct)}.</p>` : ''}
+      <option value="">Preço padrão (tabela, sem acréscimo)</option>${regioes().map(r => `<option value="${esc(r.id)}" ${rg && rg.id === r.id ? 'selected' : ''}>${esc(r.nome)}</option>`).join('')}</select>` : ''}</div>
+  ${rg ? `<p class="note" style="margin:-4px 0 10px">Preços para <b>${esc(rg.nome)}</b>.</p>` : ''}
   ${chipsFogao(achados0, ff, 'ff-venda')}
   <p class="note" style="margin:-4px 0 12px">${ms.length} ${ms.length === 1 ? 'produto' : 'produtos'}, ${lista.length} ${lista.length === 1 ? 'código' : 'códigos'}.</p>
   ${ms.length ? `<div class="cards">${ms.map(g => { const p = g[0], varias = g.length > 1, ids = g.map(x => x.id).join(','), com = g.map(x => pv(x.preco)).filter(v => v > 0), fo = com.length && fornosDe(p, 'venda', u).length;
@@ -3090,7 +3090,7 @@ function notaRegiao(d, onde, so) {
   const fora = d.itens.filter(i => i.produto_id && prod(i.produto_id) && prod(i.produto_id).preco > 0 && Math.abs((+i.preco_unit || 0) - comPct(prod(i.produto_id).preco, pct)) > 0.004);
   return `<div class="orc-reg" data-onde="${onde}" style="margin:0 0 12px">
     <label class="field" style="max-width:30rem"><span>Região do preço</span><select data-oreg="${onde}" ${so ? 'disabled' : ''}>
-      ${[PADRAO, ...regioes()].map(x => `<option value="${esc(x.id)}" ${x.id === r.id ? 'selected' : ''}>${esc(x.nome)}${x.id === PADRAO.id ? '' : ` (${pctTxt(x.pct)})${x.ufs.length ? ' · ' + esc(x.ufs.join(', ')) : ''}`}</option>`).join('')}</select></label>
+      ${[PADRAO, ...regioes()].map(x => `<option value="${esc(x.id)}" ${x.id === r.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></label>
     <p class="note" style="margin:4px 0 0">${uf ? `Cliente de <b>${esc(uf)}</b>${daUF.id === r.id ? ': região do estado dele.' : `: a região do estado é <b>${esc(daUF.nome)}</b>.`}` : 'Escolha a região, ou coloque a cidade como "Cidade/UF" para usar a do cliente.'}
       Ao trocar a região, os preços dos itens mudam junto.
       ${fora.length && !so ? ` <button class="linkbtn" data-act="orc-reg-aplicar" data-onde="${onde}">Atualizar ${fora.length === 1 ? 'o preço de 1 item' : `os preços de ${fora.length} itens`} para ${esc(r.nome)}</button>` : ''}</p></div>`;
