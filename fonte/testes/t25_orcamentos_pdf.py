@@ -2,7 +2,7 @@
 import sys, subprocess, urllib.error; sys.path.insert(0, '/home/claude/real/testes')
 from base import *
 srv = subir()
-banco('alter table prospects disable trigger prospects_maiusculas; alter table perfis disable trigger perfis_maiusculas')   # este teste usa nomes com minúsculas; as maiúsculas têm o t29
+banco('alter table prospects disable trigger prospects_maiusculas; alter table perfis disable trigger perfis_maiusculas; alter table orcamentos disable trigger orcamentos_maiusculas; alter table pedidos disable trigger pedidos_maiusculas')   # este teste usa nomes com minúsculas; as maiúsculas têm o t29
 banco('delete from regioes_preco')        # sem acréscimo por região: aqui vale a tabela pura (a região tem o t27)
 brl = lambda v: 'R$ ' + f'{v:,.2f}'.replace(',', 'X').replace('.', ',').replace('X', '.')
 def conta(nome, email, papel, senha):
