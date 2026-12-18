@@ -52,8 +52,8 @@ function chipsFogao(lista, f, act, extra = '') {
 }
 const ONDE = { loja: ['Adicionar ao carrinho', 'no carrinho'], site: ['Adicionar à sacola', 'na sacola'], venda: ['Adicionar ao orçamento', 'no orçamento'] };
 const NAV = {
-  admin: [['produtos', 'Produtos'], ['categorias', 'Categorias'], ['conteudo', 'Site e galeria'], ['catalogo', 'Tabela de preços'], ['regioes', 'Preços por região'], ['lojas', 'Contas e-commerce'], ['orcamentos', 'Orçamentos'], ['pedidos', 'Pedidos'], ['financeiro', 'Financeiro'], ['ligacoes', 'Ligações'], ['clientes', 'Possíveis clientes'], ['rel-lig', 'Relatório de ligações'], ['galeria', 'Galeria de fotos'], ['rh', 'Currículos (RH)'], ['rh-agenda', 'Reuniões do RH'], ['avisos', 'Avisos no Telegram'], ['usuarios', 'Usuários']],
-  vendedor: [['catalogo', 'Catálogo e preços'], ['orcamentos', 'Orçamentos'], ['pedidos', 'Pedidos'], ['ligacoes', 'Ligações'], ['clientes', 'Possíveis clientes'], ['lojas', 'Contas e-commerce'], ['galeria', 'Galeria de fotos']],
+  admin: [['produtos', 'Produtos'], ['categorias', 'Categorias'], ['conteudo', 'Site e galeria'], ['catalogo', 'Tabela de preços'], ['regioes', 'Preços por região'], ['lojas', 'Contas e-commerce'], ['orcamentos', 'Orçamentos'], ['pedidos', 'Pedidos'], ['financeiro', 'Financeiro'], ['whatsapp', 'WhatsApp'], ['ligacoes', 'Ligações'], ['clientes', 'Possíveis clientes'], ['rel-lig', 'Relatório de ligações'], ['galeria', 'Galeria de fotos'], ['rh', 'Currículos (RH)'], ['rh-agenda', 'Reuniões do RH'], ['avisos', 'Avisos no Telegram'], ['usuarios', 'Usuários']],
+  vendedor: [['catalogo', 'Catálogo e preços'], ['orcamentos', 'Orçamentos'], ['pedidos', 'Pedidos'], ['whatsapp', 'WhatsApp'], ['ligacoes', 'Ligações'], ['clientes', 'Possíveis clientes'], ['lojas', 'Contas e-commerce'], ['galeria', 'Galeria de fotos']],
   representante: [['catalogo', 'Catálogo e preços'], ['orcamentos', 'Orçamentos'], ['pedidos', 'Meus pedidos'], ['galeria', 'Galeria de fotos']],
   financeiro: [['financeiro', 'Financeiro'], ['pedidos', 'Pedidos']],
   rh_admin: [['rh', 'Currículos'], ['rh-agenda', 'Reuniões'], ['rh-equipe', 'Equipe do RH']],
@@ -118,10 +118,11 @@ function entrarComo(u) {
 
 function renderApp() {
   const u = eu(), app = $('#app');
-  if (!u) { app.innerHTML = vLogin(); $('.login-art').style.backgroundImage = `url(${IMG.cover})`; return; }
-  const nav = NAV[u.papel] || NAV.vendedor; if (!nav.find(n => n[0] === ui.view)) ui.view = nav[0][0];
-  const views = { produtos: vProdutos, categorias: vCategorias, conteudo: vConteudo, catalogo: vCatalogo, regioes: vRegioes, lojas: vLojas, loja: vLoja, carrinho: vCarrinho, 'novo-pedido': vNovoPedido, orcamentos: vOrcamentos, pedidos: vPedidos, financeiro: vFinanceiro, usuarios: vUsuarios, galeria: vGaleria, rh: vRH, 'rh-agenda': vAgendaRH, 'rh-equipe': vEquipeRH, avisos: vAvisos, ligacoes: vLigacoes, clientes: vClientes, 'rel-lig': vRelLig };
-  const selo = id => { const n = id === 'carrinho' ? qtdCarrinho() : (id === 'pedidos' || id === 'financeiro') && ehFin(u) ?  state.pedidos.filter(p => id === 'financeiro' ? ehBoleto(p) && paraConferir(p) : paraConferir(p)).length : 0; return n ? `<span class="badge" aria-label="${n} ${id === 'carrinho' ? 'no carrinho' : id === 'financeiro' ? 'boletos para aprovar' : 'com pagamento para conferir'}">${n}</span>` : ''; };
+  if (!u) { if (wzT) { clearInterval(wzT); wzT = null; W.pronto = false; W.aberta = null; W.conversas = []; } app.innerHTML = vLogin(); $('.login-art').style.backgroundImage = `url(${IMG.cover})`; return; }
+  if ((u.papel === 'admin' || u.papel === 'vendedor') && !wzT) wzLigar();         // WhatsApp: novidades e avisos de conversa nova
+  const nav = (NAV[u.papel] || NAV.vendedor).filter(n => n[0] !== 'whatsapp' || wzMenu(u)); if (!nav.find(n => n[0] === ui.view)) ui.view = nav[0][0];
+  const views = { produtos: vProdutos, categorias: vCategorias, conteudo: vConteudo, catalogo: vCatalogo, regioes: vRegioes, lojas: vLojas, loja: vLoja, carrinho: vCarrinho, 'novo-pedido': vNovoPedido, orcamentos: vOrcamentos, pedidos: vPedidos, financeiro: vFinanceiro, usuarios: vUsuarios, galeria: vGaleria, rh: vRH, 'rh-agenda': vAgendaRH, 'rh-equipe': vEquipeRH, avisos: vAvisos, ligacoes: vLigacoes, clientes: vClientes, 'rel-lig': vRelLig, whatsapp: vWhatsapp };
+  const selo = id => { const n = id === 'whatsapp' ? W.minhasNovas + W.naoLidas : id === 'carrinho' ? qtdCarrinho() : (id === 'pedidos' || id === 'financeiro') && ehFin(u) ?  state.pedidos.filter(p => id === 'financeiro' ? ehBoleto(p) && paraConferir(p) : paraConferir(p)).length : 0; return n ? `<span class="badge" aria-label="${n} ${id === 'carrinho' ? 'no carrinho' : id === 'whatsapp' ? 'no WhatsApp' : id === 'financeiro' ? 'boletos para aprovar' : 'com pagamento para conferir'}">${n}</span>` : ''; };
   app.innerHTML = `<div class="shell">
     <aside class="side">
       <span class="logo on-dark"><b>JCN</b><i>GOURMET</i></span>
@@ -526,6 +527,7 @@ function renderDrawer() {
   if (!dr || (!u && !dr.pub)) { o.innerHTML = ''; return; }
   let html = '';
   if (dr.tipo === 'produto') html = dProduto(dr.draft);
+  if (String(dr.tipo).startsWith('wz-')) html = wzDrawer(dr, u);
   if (dr.tipo === 'pedido') { const p = state.pedidos.find(x => x.id === dr.id); if (!p) return fecharDrawer(); html = dPedido(p, u); }
   if (dr.tipo === 'linha') html = dLinha(dr.draft);
   if (dr.tipo === 'conta') html = dConta(dr.draft);

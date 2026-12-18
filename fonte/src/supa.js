@@ -57,6 +57,9 @@ const SB = (() => {
     async upd(tabela, onde, valores) { return chamar('/rest/v1/' + tabela + '?' + filtro(onde), { method: 'PATCH', body: valores, headers: { Prefer: 'return=representation' } }); },
     async del(tabela, onde) { return chamar('/rest/v1/' + tabela + '?' + filtro(onde), { method: 'DELETE', headers: { Prefer: 'return=representation' } }); },
     rpc(fn, args = {}) { return chamar('/rest/v1/rpc/' + fn, { method: 'POST', body: args }); },
+    // funções do Supabase (Edge Functions), com o login de quem está usando
+    async funcao(nome, corpo = {}) { try { return await chamar('/functions/v1/' + nome, { method: 'POST', body: corpo }); } catch (e) { if (e.detalhe && e.detalhe.erro) e.message = e.detalhe.erro; throw e; } },
+    async token() { return tokenValido(); },
     // ----- arquivos
     async enviar(bucket, caminho, blob, tipo) { return chamar('/storage/v1/object/' + bucket + '/' + pasta(caminho), { method: 'POST', body: blob, headers: { 'Content-Type': tipo || blob.type || 'application/octet-stream', 'x-upsert': 'false', 'cache-control': 'max-age=3600' } }); },
     async baixar(bucket, caminho) { const r = await chamar('/storage/v1/object/authenticated/' + bucket + '/' + pasta(caminho), { cru: true }); return r.blob(); },
