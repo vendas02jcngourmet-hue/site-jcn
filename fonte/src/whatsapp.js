@@ -183,6 +183,7 @@ function wzTelaConversas(u) {
   const f = W.filtro, adm = wzAdmin(u);
   return `<div class="wz${W.aberta ? ' com-conversa' : ''}">
     <aside class="wz-col wz-lista-col" aria-label="Conversas">
+      ${adm && W.ativo ? '<button class="btn sm wz-iniciar" data-act="wz-iniciar">＋ Iniciar conversa com modelo</button>' : ''}
       <input class="inp" type="search" id="wzBusca" placeholder="Buscar nome, telefone ou mensagem" value="${esc(f.q)}" aria-label="Buscar conversa">
       <div class="wz-filtros" role="group" aria-label="Filtrar">${WZ_FILTROS.map(([k, t]) => `<button class="chip${f.st === k ? ' on' : ''}" data-act="wz-filtro" data-v="${k}">${t} <span class="wz-n">${wzConta(u, k)}</span></button>`).join('')}</div>
       <div class="wz-sel">
@@ -419,6 +420,15 @@ function wzRelatorio(u) {
 
 /* ---------- gavetas: transferir, orçamento, vincular cadastro ---------- */
 function wzDrawer(dr, u) {
+  if (dr.tipo === 'wz-iniciar') {
+    const apr = (W.modelos || []).filter(m => m.status === 'APPROVED'), mod = apr.find(m => m.id === dr.modelo);
+    return `<h2 class="dt">Iniciar conversa com modelo</h2><p>Manda um modelo aprovado pela Meta para o número informado e abre a conversa com você. Use para o primeiro contato ou quando o cliente não escreve há mais de 24 horas. Com o número de teste da Meta, o celular precisa estar na lista de destinatários de teste.</p>
+    <div class="rows"><label class="field"><span>WhatsApp do cliente (com DDD) *</span><input id="wzInTel" inputmode="tel" placeholder="17 99999-9999" value="${esc(dr.tel || '')}"></label>
+      <label class="field"><span>Modelo aprovado *</span><select id="wzInMod" data-chg="wz-in-modelo"><option value="">${apr.length ? 'Escolha o modelo' : 'Nenhum modelo aprovado: sincronize em Configurações'}</option>${apr.map(m => `<option value="${esc(m.id)}" ${mod && mod.id === m.id ? 'selected' : ''}>${esc(m.nome)} (${esc(m.idioma)})</option>`).join('')}</select></label>
+      ${mod ? `<p class="note">${esc(((mod.componentes || []).find(x => x.type === 'BODY') || {}).text || '')}</p>${Array.from({ length: mod.variaveis }, (_, i) => `<label class="field"><span>Variável {{${i + 1}}} *</span><input class="wz-in-var" data-i="${i}" value="${esc((dr.vars || [])[i] || '')}"></label>`).join('')}` : ''}</div>
+    <p class="err" role="alert" id="wzInErro" hidden></p>
+    <div class="foot"><button class="btn" data-act="wz-iniciar-ok">Enviar modelo e abrir conversa</button><button class="btn ghost" data-act="fechar">Cancelar</button></div>`;
+  }
   const c = wzConv(W.aberta); if (!c) return '';
   const k = wzCont(c);
   if (dr.tipo === 'wz-transferir') {
@@ -492,6 +502,21 @@ Object.assign(acts, {
   'wz-assumir': () => wzRpc('wpp_assumir', { p_conversa: W.aberta }, 'Conversa assumida.'),
   'wz-status': e => wzRpc('wpp_mudar_status', { p_conversa: W.aberta, p_status: e.dataset.v }, { resolvida: 'Conversa resolvida.', em_atendimento: 'Conversa reaberta.', aguardando_cliente: 'Aguardando o cliente.' }[e.dataset.v]),
   'wz-transferir': e => { ui.drawer = { tipo: 'wz-transferir', para: e.dataset.para || '' }; renderDrawer(); },
+  'wz-iniciar': () => { ui.drawer = { tipo: 'wz-iniciar', tel: '', modelo: '', vars: [] }; renderDrawer(); const i = $('#wzInTel'); if (i) i.focus(); },
+  'wz-iniciar-ok': async e => {
+    const erro = t => { const x = $('#wzInErro'); x.textContent = t; x.hidden = false; };
+    const tel = $('#wzInTel').value.trim(), m = (W.modelos || []).find(x => x.id === $('#wzInMod').value), vars = $$('.wz-in-var').map(i => i.value.trim());
+    if (soDig(tel).length < 10) return erro('Informe o WhatsApp com DDD.');
+    if (!m) return erro('Escolha o modelo aprovado.');
+    if (vars.some(v => !v)) return erro('Preencha todas as variáveis do modelo.');
+    e.disabled = true;
+    try {
+      const id = await SB.rpc('wpp_iniciar_conversa', { p_telefone: tel, p_modelo: m.nome, p_idioma: m.idioma, p_variaveis: vars });
+      fecharDrawer(); toast('Modelo na fila de envio. Acompanhe o status na conversa.');
+      W.aberta = id; W.msgs = []; W.notas = []; W.painel = null; W.modeloSel = null; W.modo = 'msg'; W.aba = 'conversas'; W.filtro.st = 'todas';
+      await wzCarregarConversas(); await wzCarregarAberta(); renderApp(); wzPresenca(); wzTrabalhar();
+    } catch (err) { e.disabled = false; erro(msgErro(err)); }
+  },
   'wz-transferir-ok': async () => {
     const para = $('#wzTrPara').value || null, dep = $('#wzTrDep').value || null, mot = $('#wzTrMot').value, avisar = $('#wzTrAvisar') && $('#wzTrAvisar').checked, c = wzConv(W.aberta);
     if (!para && !dep) { const x = $('#wzTrErro'); x.textContent = 'Escolha a pessoa ou o departamento.'; x.hidden = false; return; }
@@ -592,6 +617,7 @@ Object.assign(chgs, {
   'wz-f': e => { W.filtro[e.dataset.k] = e.value; wzAtualizar(); },
   'wz-etapa': e => wzRpc('wpp_mover_etapa', { p_conversa: W.aberta, p_etapa: e.value }, 'Etapa alterada.'),
   'wz-etiqueta': e => wzRpc('wpp_etiquetar', { p_conversa: W.aberta, p_etiqueta: e.dataset.id, p_marcar: e.checked }),
+  'wz-in-modelo': e => { const dr = ui.drawer; if (!dr || dr.tipo !== 'wz-iniciar') return; dr.tel = $('#wzInTel').value; dr.vars = $$('.wz-in-var').map(i => i.value); dr.modelo = e.value; renderDrawer(); },
   'wz-modelo': e => { W.modeloSel = e.value || null; const c = wzConv(W.aberta), d = $('.wz-mais'); const aberto = d && d.open; $('#wzCompor').innerHTML = wzComporHtml(c, eu()); const d2 = $('.wz-mais'); if (d2 && aberto) d2.open = true; }
 });
 uploads['wz-anexo'] = async f => {

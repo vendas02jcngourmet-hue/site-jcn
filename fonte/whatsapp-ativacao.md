@@ -70,6 +70,13 @@ O Supabase cria sozinho `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e `SUPABASE_
 
 ## 5. Testes
 
+**Primeiro teste com o número de teste da Meta (atualização 18).** O número de teste não aparece como conta de WhatsApp para quem tenta escrever primeiro: a conversa precisa começar pela JCN, com um modelo aprovado.
+
+1. Em **WhatsApp > Conversas**, clique em **＋ Iniciar conversa com modelo**. O botão fica no alto da lista e só aparece para a administração, com o módulo ligado.
+2. Informe o celular cadastrado como destinatário de teste na Meta, escolha o modelo (por exemplo `hello_world`) e clique em **Enviar modelo e abrir conversa**. O envio usa o `WPP_TOKEN` guardado no Supabase, e nenhum token aparece na tela.
+3. Responda pelo celular. A resposta cai na mesma conversa e abre a janela de 24 horas. Depois disso, mande um texto pelo sistema para testar a saída.
+
+
 **Já feitos aqui**, num banco igual ao real, com as funções rodando de verdade contra uma imitação da Meta: 164 verificações, todas passando.
 
 - **Receber**: texto, foto, áudio e PDF (guardados na pasta privada, com acesso só pelo login).
