@@ -32,6 +32,7 @@ def subir(v, phone):
 @app.get('/<v>/<obj>')
 def objeto(v, obj):
     if obj in ARQ: return j({'url': f'http://127.0.0.1:{PORTA}/arquivo/{obj}', 'mime_type': ARQ[obj][1], 'file_size': len(ARQ[obj][0]), 'id': obj})
+    if obj == '200000000000001': return j({'display_phone_number': '+55 17 3522-3666', 'verified_name': 'JCN Gourmet', 'quality_rating': 'GREEN', 'code_verification_status': 'VERIFIED', 'id': obj})   # número oficial
     return j({'display_phone_number': '15551234567', 'verified_name': 'Test Number', 'quality_rating': 'GREEN', 'code_verification_status': 'NOT_VERIFIED', 'id': obj})
 @app.post('/<v>/<phone>/register')
 def registrar(v, phone):

@@ -115,7 +115,7 @@ O Supabase cria sozinho `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e `SUPABASE_
 4. Copie o novo **Phone number ID** e troque o `WPP_PHONE_NUMBER_ID` no Supabase.
 5. No sistema, em WhatsApp > Configurações, digite um PIN de 6 números (guarde-o) e clique em "Registrar o número na Cloud API". Depois clique em "Testar conexão com a Meta" e desmarque "É o número de teste".
 6. Mande uma mensagem de um celular qualquer para o (17) 3522-3666 e confira a conversa chegando.
-7. **Só depois disso** trocar os botões do site para `https://wa.me/551735223666?text=Olá! Vim pelo site da JCN Gourmet e gostaria de atendimento.` (é um ajuste pequeno, feito à parte, quando você der o ok).
+7. Feito em 21/12/2026: os botões do site apontam para `https://wa.me/551735223666`, com mensagem inicial pronta, e o módulo usa o fixo (atualização 19).
 
 ## 7. Custos da Meta
 

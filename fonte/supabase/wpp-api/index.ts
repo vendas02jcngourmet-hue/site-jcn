@@ -173,14 +173,17 @@ async function sincronizarModelos() {
   return { modelos: await rpc('wpp_salvar_modelos', { p: todos }) };
 }
 async function testar() {
-  const phone = PHONE_ID || (await (await sb('/rest/v1/wpp_contas?select=phone_number_id&limit=1')).json())?.[0]?.phone_number_id;
+  const phone = PHONE_ID || (await (await sb('/rest/v1/wpp_contas?select=phone_number_id&ativo=eq.true&order=teste.asc,criado_em.desc&limit=1')).json())?.[0]?.phone_number_id;
   if (!phone) throw new ErroMeta('sem_numero', 'Configure o WPP_PHONE_NUMBER_ID (identificação do número na Meta).', false);
   const j = await graph('/' + phone + '?fields=display_phone_number,verified_name,quality_rating,code_verification_status,platform_type');
+  // os números de teste da Meta são +1 555...; o número testado passa a ser o número do módulo (o dos segredos WPP_*)
+  const teste = /^\+?1[\s-]*555/.test(String(j.display_phone_number || ''));
   await sb('/rest/v1/wpp_contas?on_conflict=phone_number_id', { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
-    body: JSON.stringify([{ phone_number_id: phone, numero_exibicao: j.display_phone_number, nome: String(j.verified_name || 'JCN Gourmet').slice(0, 80), ...(WABA_ID ? { waba_id: WABA_ID } : {}) }]) });
-  await sb('/rest/v1/wpp_config?id=eq.1&conta_id=is.null', { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ conta_id: (await (await sb('/rest/v1/wpp_contas?select=id&phone_number_id=eq.' + phone)).json())?.[0]?.id }) });
-  return { numero: j.display_phone_number, nome: j.verified_name, qualidade: j.quality_rating, verificacao: j.code_verification_status };
+    body: JSON.stringify([{ phone_number_id: phone, numero_exibicao: j.display_phone_number, nome: String(j.verified_name || 'JCN Gourmet').slice(0, 80), teste, ativo: true, ...(WABA_ID ? { waba_id: WABA_ID } : {}) }]) });
+  const conta = (await (await sb('/rest/v1/wpp_contas?select=id&phone_number_id=eq.' + phone)).json())?.[0]?.id;
+  await sb('/rest/v1/wpp_config?id=eq.1', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ conta_id: conta }) });
+  if (!teste) await sb('/rest/v1/wpp_contas?teste=eq.true&id=neq.' + conta, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ativo: false }) });
+  return { numero: j.display_phone_number, nome: j.verified_name, qualidade: j.quality_rating, verificacao: j.code_verification_status, teste };
 }
 
 async function registrar(pin: string) {
