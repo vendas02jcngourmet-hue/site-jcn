@@ -5,7 +5,7 @@
 const FORMAS_ORC = { a_combinar: 'A combinar', pix: `PIX (${PIX_DESC}% de desconto)`, boleto: 'Boleto parcelado' };
 const FRETES_ORC = ['CIF (por conta da JCN)', 'FOB (por conta do cliente)', 'A combinar'];
 const EMPRESA_PADRAO = { nome: 'JCN Gourmet', razao: '', cnpj: '', endereco: 'Rua Araraquara, 710 - Vila Rodrigues - Catanduva/SP', telefone: '(17) 99633-2037',
-  whatsapp: '(17) 99151-9932', email: 'vendas@jcngourmet.com.br', site: 'www.jcngourmet.com.br', rodape: 'Fábrica de fogões industriais e da Linha Colors. Catanduva/SP.' };
+  whatsapp: '(17) 3522-3666', email: 'vendas@jcngourmet.com.br', site: 'www.jcngourmet.com.br', rodape: 'Fábrica de fogões industriais e da Linha Colors. Catanduva/SP.' };
 const empresa = () => ({ ...EMPRESA_PADRAO, ...((state.conteudo || {}).empresa || {}) });
 const CONTATO_VEND = 'jcn-contato-vendedor';
 const lerContatoVend = () => { try { return localStorage.getItem(CONTATO_VEND) || ''; } catch (e) { return ''; } };

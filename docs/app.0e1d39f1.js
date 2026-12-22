@@ -1733,7 +1733,7 @@ function dSacola() {
   <div class="panel"><h2>Pagamento por PIX</h2>
     ${px.chave ? `<dl class="pixbox"><div><dt>Chave PIX</dt><dd id="pixChave">${esc(px.chave)}</dd></div>${px.favorecido ? `<div><dt>Favorecido</dt><dd>${esc(px.favorecido)}</dd></div>` : ''}${px.banco ? `<div><dt>Banco</dt><dd>${esc(px.banco)}</dd></div>` : ''}<div><dt>Valor</dt><dd>${brl(total)}</dd></div></dl>
       <button class="btn ghost sm" data-act="copiar-pix">Copiar chave</button>`
-    : `<p class="note" style="margin:0">A chave PIX ainda não está disponível aqui. Peça pelo WhatsApp (17) 99151-9932, pague ${brl(total)} e anexe o comprovante abaixo.</p>`}
+    : `<p class="note" style="margin:0">A chave PIX ainda não está disponível aqui. Peça pelo WhatsApp <a href="https://wa.me/551735223666?text=${encodeURIComponent('Olá! Fiz um pedido na loja da JCN Gourmet e preciso da chave PIX.')}" target="_blank" rel="noopener">(17) 3522-3666</a>, pague ${brl(total)} e anexe o comprovante abaixo.</p>`}
     <h3 class="sub3">Comprovante</h3>
     ${comp ? `<ul class="files"><li><span class="nm">${esc(comp.nome)}</span><span class="mt">${kb(comp.tamanho)}</span><button class="btn danger sm" data-act="comp-site-rem">Remover</button></li></ul>`
     : `<p class="note" style="margin:0 0 8px">Imagem ou PDF do comprovante do PIX. Sem ele o pedido não é enviado.</p>
@@ -1766,7 +1766,7 @@ function dPedidoSite(p, dr) {
     <p class="note" style="margin:0">${p.pix.status === 'verificado' ? 'PIX conferido pela JCN.' : p.pix.status === 'recusado' ? 'O comprovante não foi aceito. Envie outro para o pedido voltar à conferência.' : comp ? 'Comprovante recebido: ' + esc(comp.nome) + '. Aguardando a conferência.' : 'Comprovante recebido. Aguardando a conferência.'}</p>
     ${(p.pix.status === 'recusado' || p.pix.status === 'sem') && nota && nota.chave ? `<div class="bar" style="margin:10px 0 0"><label tabindex="0" class="btn ghost sm">Enviar novo comprovante<input type="file" accept="image/*,application/pdf" hidden data-file="comp-site-pedido"></label></div>` : ''}</div>
   <div class="panel"><h2>Envio</h2><ol class="steps">${et.map((s, i) => `<li class="${i < ix ? 'done' : i === ix ? 'now' : ''}">${ENVIO[s][0]}</li>`).join('')}</ol></div>
-  <p class="note">Dúvidas sobre este pedido: WhatsApp (17) 99151-9932, informando o número ${p.numero}.</p>
+  <p class="note">Dúvidas sobre este pedido: WhatsApp <a href="https://wa.me/551735223666?text=${encodeURIComponent('Olá! Tenho uma dúvida sobre o pedido nº ' + p.numero + ' da loja da JCN Gourmet.')}" target="_blank" rel="noopener">(17) 3522-3666</a>, informando o número ${p.numero}.</p>
   <div class="foot"><button class="btn" data-act="fechar">${dr.novo ? 'Voltar para a loja' : 'Fechar'}</button>${dr.novo ? '' : '<button class="btn ghost" data-act="meus-site">Outros pedidos</button>'}</div>`;
 }
 function dMeusSite(dr) {
@@ -3362,7 +3362,7 @@ document.addEventListener('change', ev => { const t = ev.target; if (t.dataset &
 const FORMAS_ORC = { a_combinar: 'A combinar', pix: `PIX (${PIX_DESC}% de desconto)`, boleto: 'Boleto parcelado' };
 const FRETES_ORC = ['CIF (por conta da JCN)', 'FOB (por conta do cliente)', 'A combinar'];
 const EMPRESA_PADRAO = { nome: 'JCN Gourmet', razao: '', cnpj: '', endereco: 'Rua Araraquara, 710 - Vila Rodrigues - Catanduva/SP', telefone: '(17) 99633-2037',
-  whatsapp: '(17) 99151-9932', email: 'vendas@jcngourmet.com.br', site: 'www.jcngourmet.com.br', rodape: 'Fábrica de fogões industriais e da Linha Colors. Catanduva/SP.' };
+  whatsapp: '(17) 3522-3666', email: 'vendas@jcngourmet.com.br', site: 'www.jcngourmet.com.br', rodape: 'Fábrica de fogões industriais e da Linha Colors. Catanduva/SP.' };
 const empresa = () => ({ ...EMPRESA_PADRAO, ...((state.conteudo || {}).empresa || {}) });
 const CONTATO_VEND = 'jcn-contato-vendedor';
 const lerContatoVend = () => { try { return localStorage.getItem(CONTATO_VEND) || ''; } catch (e) { return ''; } };
