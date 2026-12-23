@@ -34,7 +34,7 @@ ok(banco("select status || '|' || etapa || '|' || (select chave from wpp_departa
 ok(banco("select responsavel_id from wpp_conversas") == DAVID, 'atribuída inicialmente ao David')
 ok(banco("select sugestao_perfil_id from wpp_conversas") == ELAINE, 'sugere a Elaine (já tinha ligado para o cliente), sem transferir sozinho')
 ok(banco("select string_agg(tipo, ',' order by criado_em, tipo desc) from wpp_mensagens where direcao = 'saida' and automatica") == 'texto,interativo', 'boas-vindas e opções rápidas na fila de envio')
-ok(banco("select jsonb_array_length(conteudo->'lista') from wpp_mensagens where tipo = 'interativo'") == '6', 'seis opções: Orçamento, Produtos, Pedido/entrega, Financeiro, Assistência, Atendente')
+ok(banco("select jsonb_array_length(conteudo->'lista') from wpp_mensagens where tipo = 'interativo'") == '4', 'quatro opções: Revenda / lojista, Já sou cliente, Consumidor final, Outra área')
 tg = banco("select texto from tg_fila where chat_id = 111")
 ok('Conversa nova' in tg and 'CASA DAS PANELAS' in tg and 'ELAINE' in tg, 'aviso no Telegram do David, com o possível cliente e a sugestão: ' + tg.replace('\n', ' / ')[:160])
 

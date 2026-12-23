@@ -80,7 +80,7 @@ O Supabase cria sozinho `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e `SUPABASE_
 **Já feitos aqui**, num banco igual ao real, com as funções rodando de verdade contra uma imitação da Meta: 164 verificações, todas passando.
 
 - **Receber**: texto, foto, áudio e PDF (guardados na pasta privada, com acesso só pelo login).
-- **Respostas automáticas**: boas-vindas, as 6 opções rápidas e o aviso de fora do horário (uma vez a cada 12 horas).
+- **Respostas automáticas** (atualização 20): boas-vindas; fora do horário, o aviso de horário vem antes das opções; depois a lista com as 4 opções (Revenda / lojista, Já sou cliente, Consumidor final, Outra área). Ao escolher, chega a resposta da opção e a conversa ganha a etiqueta e o departamento da opção. Não repete se a pessoa já escolheu ou se alguém assumiu. Textos, opções, respostas, etiqueta e departamento de cada opção se editam em WhatsApp > Configurações > Opções rápidas.
 - **Responder**: com Enter, com resposta rápida (`{cliente}`, `{atendente}`) e com nota interna.
 - **Status**: enviando, enviada, entregue e lida (mesmo chegando fora de ordem), e erro com o motivo em português e "Tentar de novo".
 - **Webhook**:

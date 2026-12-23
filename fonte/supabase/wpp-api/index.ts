@@ -89,7 +89,7 @@ async function corpoDaMensagem(m: Json, phone: string): Promise<[Json, string | 
   else if (m.tipo === 'interativo') {
     b.type = 'interactive';
     b.interactive = { type: 'list', body: { text: m.texto || 'Escolha uma opção:' },
-      action: { button: 'Ver opções', sections: [{ title: 'Atendimento', rows: (m.conteudo?.lista || []).slice(0, 10).map((x: Json) => ({ id: String(x.id).slice(0, 200), title: String(x.title).slice(0, 24) })) }] } };
+      action: { button: 'Ver opções', sections: [{ title: 'Atendimento', rows: (m.conteudo?.lista || []).slice(0, 10).map((x: Json) => ({ id: String(x.id).slice(0, 200), title: String(x.title).slice(0, 24), ...(x.description ? { description: String(x.description).slice(0, 72) } : {}) })) }] } };
   } else if (TIPO_META[m.tipo]) {
     midia = await idDaMidia(m, phone);
     const t = TIPO_META[m.tipo], o: Json = { id: midia };

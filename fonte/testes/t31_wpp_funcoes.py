@@ -54,7 +54,7 @@ try:
     ok(banco("select count(*) from wpp_mensagens where direcao = 'entrada'") == '1', 'mensagem gravada a partir do webhook')
     env_ = meta()['enviadas']
     ok(len(env_) == 2 and env_[0]['corpo']['type'] == 'text' and env_[1]['corpo']['type'] == 'interactive' and env_[0]['corpo']['to'] == '5517991112222', 'boas-vindas e lista de opções enviadas à Meta em segundo plano')
-    ok(len(env_[1]['corpo']['interactive']['action']['sections'][0]['rows']) == 6 and all(len(r['title']) <= 24 for r in env_[1]['corpo']['interactive']['action']['sections'][0]['rows']), 'lista com as 6 opções, títulos dentro do limite da Meta')
+    ok(len(env_[1]['corpo']['interactive']['action']['sections'][0]['rows']) == 4 and all(len(r['title']) <= 24 and 0 < len(r.get('description', '')) <= 72 for r in env_[1]['corpo']['interactive']['action']['sections'][0]['rows']), 'lista com as 4 opções, títulos e descrições dentro do limite da Meta')
     ok(banco("select string_agg(status, ',') from wpp_mensagens where automatica") == 'enviada,enviada' and banco("select count(*) from wpp_mensagens where wamid like 'wamid.FALSO%'") == '2', 'mensagens automáticas ficam "enviada" com o ID oficial da Meta')
     # --- duplicado
     ok(webhook(p1) == 200 and banco("select count(*) from wpp_webhook_eventos") == '1' and banco("select count(*) from wpp_mensagens") == '3' and len(meta()['enviadas']) == 2, 'webhook duplicado: responde 200, não grava de novo e não reenvia a boas-vindas')
