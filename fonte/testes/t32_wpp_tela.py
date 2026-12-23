@@ -31,7 +31,7 @@ try:
         ok(dv.locator('.wz-item').count() == 1 and 'João Silva' in dv.inner_text('.wz-item') and 'Nova' in dv.inner_text('.wz-item'), 'conversa aparece em "Minhas" do David, marcada como Nova')
         dv.click('.wz-item'); W(1500)
         corpo = dv.inner_text('#wzCorpo')
-        ok('Quero orçamento' in corpo and 'Resposta automática' in corpo and 'Orçamento · Produtos · Pedido/entrega · Financeiro · Assistência · Falar com atendente' in corpo, 'histórico com a mensagem do cliente, a boas-vindas e as opções rápidas')
+        ok('Quero orçamento' in corpo and 'Resposta automática' in corpo and 'Revenda / lojista · Já sou cliente · Consumidor final · Outra área' in corpo, 'histórico com a mensagem do cliente, a boas-vindas e as opções rápidas')
         painel = dv.inner_text('#wzPainel')
         ok('CASA DAS PANELAS' in painel and 'Pediu tabela' in painel and 'Nº ' + ORC in painel, 'painel do cliente: possível cliente, ligação e orçamento')
         ok('já foi atendido por ELAINE' in dv.inner_text('#wzChat'), 'sugere transferir para a Elaine (decisão do David): ' + (dv.inner_text('.wz-sug') if dv.locator('.wz-sug').count() else 'sem faixa'))

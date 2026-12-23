@@ -4012,8 +4012,10 @@ function wzConfig(u) {
       <input type="time" class="wzh-ini" data-d="${d}" value="${esc(f ? f[0] : '08:00')}" aria-label="${t}: abre"><input type="time" class="wzh-fim" data-d="${d}" value="${esc(f ? f[1] : '18:00')}" aria-label="${t}: fecha">`; }).join('')}</div>
     <h3>Mensagens automáticas</h3>
     <label class="field"><span>Boas-vindas (primeira mensagem)</span><textarea id="wzc-boas" rows="6">${esc(c.msg_boas_vindas)}</textarea></label>
-    <label class="field"><span>Texto acima das opções rápidas</span><input id="wzc-menu" value="${esc(c.msg_menu)}"></label>
-    <label class="field"><span>Fora do horário</span><textarea id="wzc-fora" rows="3">${esc(c.msg_fora_horario)}</textarea></label>
+    <label class="field"><span>Fora do horário (vai logo depois das boas-vindas, antes das opções)</span><textarea id="wzc-fora" rows="3">${esc(c.msg_fora_horario)}</textarea></label>
+    <label class="field"><span>Texto acima das opções rápidas</span><input id="wzc-menu" maxlength="1000" value="${esc(c.msg_menu)}"></label>
+    <h3>Opções rápidas</h3><p class="note">O cliente recebe as opções numa lista do WhatsApp. Ao escolher, recebe a resposta da opção, e a conversa ganha a etiqueta e passa para o departamento indicados (continua com quem recebe as conversas novas). Saudação e opções não se repetem se a pessoa já escolheu ou se alguém já assumiu a conversa.</p>
+    <div id="wzOps">${wzOpsHtml(W.opsEd || c.opcoes || [])}</div>
     <div class="bar"><button class="btn" data-act="wz-salvar-config">Salvar</button></div></div>
   <div class="panel"><h2>Departamentos</h2><p class="note">A vendedora vê as conversas atribuídas a ela e as liberadas para o departamento dela (sem responsável). Administradores veem tudo.</p>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pessoa</th>${W.deps.map(d => `<th>${esc(d.nome)}</th>`).join('')}</tr></thead><tbody>
@@ -4040,6 +4042,23 @@ function wzRelatorio(u) {
     <div class="panel"><h2>Kanban hoje</h2><p>${WZ_ETAPAS.map(([k, t]) => `${t}: <b>${(r.por_etapa || {})[k] || 0}</b>`).join(' · ')}</p>
       <p class="note">Avisos do webhook pendentes: ${r.eventos_pendentes}${r.eventos_com_erro ? ` (${r.eventos_com_erro} com erro)` : ''}</p></div>` : '<p class="note">Carregando…</p>'}`;
 }
+
+/* ---------- opções rápidas da primeira mensagem (Configurações) ---------- */
+function wzOpsHtml(ops) {
+  const deps = (W.deps || []).filter(d => d.ativo);
+  return `<datalist id="wzEtqLista">${(W.etqs || []).filter(e => e.ativo).map(e => `<option value="${esc(e.nome)}">`).join('')}</datalist>
+    ${ops.map((o, i) => `<fieldset class="wz-op" data-id="${esc(o.id || '')}"><legend>Opção ${i + 1}</legend>
+      <div class="wz-op-g"><label class="field"><span>Título na lista (até 24 letras)</span><input class="wzo-titulo" maxlength="24" value="${esc(o.titulo || '')}"></label>
+        <label class="field"><span>Descrição (até 72 letras)</span><input class="wzo-desc" maxlength="72" value="${esc(o.descricao || '')}"></label></div>
+      <label class="field"><span>Resposta automática ao escolher</span><textarea class="wzo-resp" rows="4" maxlength="2000">${esc(o.resposta || '')}</textarea></label>
+      <div class="wz-op-g"><label class="field"><span>Departamento</span><select class="wzo-dep"><option value="">Não muda</option>${deps.map(d => `<option value="${esc(d.chave)}" ${o.departamento === d.chave ? 'selected' : ''}>${esc(d.nome)}</option>`).join('')}</select></label>
+        <label class="field"><span>Etiqueta</span><input class="wzo-etq" maxlength="40" list="wzEtqLista" value="${esc(o.etiqueta || '')}" placeholder="Sem etiqueta"></label></div>
+      <div class="bar"><button class="btn ghost sm" data-act="wz-op-mover" data-i="${i}" ${i ? '' : 'disabled'}>↑ Subir</button><button class="btn danger sm" data-act="wz-op-tirar" data-i="${i}">Remover opção</button></div></fieldset>`).join('')}
+    ${ops.length < 10 ? '<button class="btn ghost sm" data-act="wz-op-add">＋ Adicionar opção</button>' : ''}`;
+}
+const wzLerOps = () => $$('#wzOps .wz-op').map(f => ({ id: f.dataset.id, titulo: f.querySelector('.wzo-titulo').value.trim(), descricao: f.querySelector('.wzo-desc').value.trim(),
+  resposta: f.querySelector('.wzo-resp').value, departamento: f.querySelector('.wzo-dep').value, etiqueta: f.querySelector('.wzo-etq').value.trim() }));
+const wzOpsRedesenhar = ops => { W.opsEd = ops; $('#wzOps').innerHTML = wzOpsHtml(ops); };
 
 /* ---------- gavetas: transferir, orçamento, vincular cadastro ---------- */
 function wzDrawer(dr, u) {
@@ -4209,10 +4228,14 @@ Object.assign(acts, {
   'wz-salvar-config': () => {
     const horario = {}; $$('.wzh-on').forEach(x => { if (x.checked) horario[x.dataset.d] = [$(`.wzh-ini[data-d="${x.dataset.d}"]`).value || '08:00', $(`.wzh-fim[data-d="${x.dataset.d}"]`).value || '18:00']; });
     const p = { auto_resposta: $('#wzc-auto').checked, recepcao_perfil_id: $('#wzc-recepcao_perfil_id').value, alerta_perfil_id: $('#wzc-alerta_perfil_id').value, alerta_minutos: +$('#wzc-min').value || 10,
-      horario, msg_boas_vindas: $('#wzc-boas').value, msg_menu: $('#wzc-menu').value, msg_fora_horario: $('#wzc-fora').value };
+      horario, msg_boas_vindas: $('#wzc-boas').value, msg_menu: $('#wzc-menu').value, msg_fora_horario: $('#wzc-fora').value, opcoes: wzLerOps() };
+    if (p.opcoes.some(o => !o.titulo)) return toast('Cada opção precisa de um título.');
     if ($('#wzc-teste')) p.conta = { teste: $('#wzc-teste').checked };
     return wzSalvarCfg(p, 'Configurações salvas.');
   },
+  'wz-op-add': () => wzOpsRedesenhar([...wzLerOps(), { id: '', titulo: '', descricao: '', resposta: '', departamento: '', etiqueta: '' }]),
+  'wz-op-tirar': e => { const l = wzLerOps(); l.splice(+e.dataset.i, 1); wzOpsRedesenhar(l); },
+  'wz-op-mover': e => { const l = wzLerOps(), i = +e.dataset.i; if (i > 0) { [l[i - 1], l[i]] = [l[i], l[i - 1]]; wzOpsRedesenhar(l); } },
   'wz-salvar-membros': async () => {
     try { for (const d of W.deps) await SB.rpc('wpp_salvar_membros', { p_departamento: d.id, p_perfis: $$(`.wz-memb[data-dep="${d.id}"]:checked`).map(x => x.dataset.p) }); toast('Departamentos salvos.'); await wzCarregarBase(); renderApp(); }
     catch (e) { toast(msgErro(e)); }
@@ -4234,7 +4257,7 @@ Object.assign(acts, {
   'wz-rel': () => { W.relF = { de: $('#wzrDe').value, ate: $('#wzrAte').value }; W.rel = null; renderApp(); }
 });
 async function wzSalvarCfg(p, msg) {
-  try { await SB.rpc('wpp_salvar_config', { p }); toast(msg); await wzCarregarBase(); W.tec = null; renderApp(); wzOlhar(); } catch (e) { toast(msgErro(e)); }
+  try { await SB.rpc('wpp_salvar_config', { p }); if (p.opcoes) W.opsEd = null; toast(msg); await wzCarregarBase(); W.tec = null; renderApp(); wzOlhar(); } catch (e) { toast(msgErro(e)); }
 }
 Object.assign(chgs, {
   'wz-f': e => { W.filtro[e.dataset.k] = e.value; wzAtualizar(); },
