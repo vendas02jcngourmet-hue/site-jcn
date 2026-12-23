@@ -3,6 +3,7 @@ import sys; sys.path.insert(0, '/home/claude/real/testes')
 from base import *
 import urllib.error, urllib.parse
 srv = subir()
+banco('alter table orcamentos disable trigger orcamentos_maiusculas; alter table pedidos disable trigger pedidos_maiusculas')   # este teste usa nomes com minúsculas; as maiúsculas têm o t29
 banco('delete from regioes_preco')        # sem acréscimo por região: aqui vale a tabela pura (a região tem o t27)
 K = 'sb_publishable_teste'
 def http(metodo, caminho, corpo=None, token=None, tipo='application/json', pref=None):
