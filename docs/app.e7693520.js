@@ -4014,7 +4014,7 @@ function wzConfig(u) {
     <label class="field"><span>Boas-vindas (primeira mensagem)</span><textarea id="wzc-boas" rows="6">${esc(c.msg_boas_vindas)}</textarea></label>
     <label class="field"><span>Fora do horário (vai logo depois das boas-vindas, antes das opções)</span><textarea id="wzc-fora" rows="3">${esc(c.msg_fora_horario)}</textarea></label>
     <label class="field"><span>Texto acima das opções rápidas</span><input id="wzc-menu" maxlength="1000" value="${esc(c.msg_menu)}"></label>
-    <h3>Opções rápidas</h3><p class="note">O cliente recebe as opções numa lista do WhatsApp. Ao escolher, recebe a resposta da opção, e a conversa ganha a etiqueta e passa para o departamento indicados (continua com quem recebe as conversas novas). Saudação e opções não se repetem se a pessoa já escolheu ou se alguém já assumiu a conversa.</p>
+    <h3>Opções rápidas</h3><p class="note">O cliente recebe as opções numa lista do WhatsApp. Ao escolher, recebe a resposta da opção (ou uma segunda lista, se a opção tiver segundo nível), e a conversa ganha a etiqueta e passa para o departamento indicados. No segundo nível, a conversa vai para a pessoa da sub-opção escolhida. Saudação e opções não se repetem se a pessoa já escolheu ou se alguém já assumiu a conversa.</p>
     <div id="wzOps">${wzOpsHtml(W.opsEd || c.opcoes || [])}</div>
     <div class="bar"><button class="btn" data-act="wz-salvar-config">Salvar</button></div></div>
   <div class="panel"><h2>Departamentos</h2><p class="note">A vendedora vê as conversas atribuídas a ela e as liberadas para o departamento dela (sem responsável). Administradores veem tudo.</p>
@@ -4050,14 +4050,32 @@ function wzOpsHtml(ops) {
     ${ops.map((o, i) => `<fieldset class="wz-op" data-id="${esc(o.id || '')}"><legend>Opção ${i + 1}</legend>
       <div class="wz-op-g"><label class="field"><span>Título na lista (até 24 letras)</span><input class="wzo-titulo" maxlength="24" value="${esc(o.titulo || '')}"></label>
         <label class="field"><span>Descrição (até 72 letras)</span><input class="wzo-desc" maxlength="72" value="${esc(o.descricao || '')}"></label></div>
-      <label class="field"><span>Resposta automática ao escolher</span><textarea class="wzo-resp" rows="4" maxlength="2000">${esc(o.resposta || '')}</textarea></label>
+      <label class="field"><span>Resposta automática ao escolher${(o.subopcoes || []).length ? ' (não usada: esta opção tem segundo nível)' : ''}</span><textarea class="wzo-resp" rows="4" maxlength="2000">${esc(o.resposta || '')}</textarea></label>
       <div class="wz-op-g"><label class="field"><span>Departamento</span><select class="wzo-dep"><option value="">Não muda</option>${deps.map(d => `<option value="${esc(d.chave)}" ${o.departamento === d.chave ? 'selected' : ''}>${esc(d.nome)}</option>`).join('')}</select></label>
         <label class="field"><span>Etiqueta</span><input class="wzo-etq" maxlength="40" list="wzEtqLista" value="${esc(o.etiqueta || '')}" placeholder="Sem etiqueta"></label></div>
+      ${wzSubsHtml(o.subopcoes || [], o.sub_texto || '', i)}
       <div class="bar"><button class="btn ghost sm" data-act="wz-op-mover" data-i="${i}" ${i ? '' : 'disabled'}>↑ Subir</button><button class="btn danger sm" data-act="wz-op-tirar" data-i="${i}">Remover opção</button></div></fieldset>`).join('')}
     ${ops.length < 10 ? '<button class="btn ghost sm" data-act="wz-op-add">＋ Adicionar opção</button>' : ''}`;
 }
-const wzLerOps = () => $$('#wzOps .wz-op').map(f => ({ id: f.dataset.id, titulo: f.querySelector('.wzo-titulo').value.trim(), descricao: f.querySelector('.wzo-desc').value.trim(),
-  resposta: f.querySelector('.wzo-resp').value, departamento: f.querySelector('.wzo-dep').value, etiqueta: f.querySelector('.wzo-etq').value.trim() }));
+// segundo nível: com sub-opções, o cliente recebe uma segunda lista e a conversa vai para a pessoa da sub-opção escolhida
+function wzSubsHtml(subs, texto, i) {
+  const eq = wzEquipe();
+  return `<div class="wz-subs"><h4>Segundo nível${subs.length ? ` (${subs.length})` : ''}</h4>
+    <p class="note">Com sub-opções, em vez da resposta acima o cliente recebe uma segunda lista. Ao escolher, recebe a resposta da sub-opção e a conversa é atribuída à pessoa indicada. Sem sub-opções, vale a resposta acima.</p>
+    ${subs.length ? `<label class="field"><span>Texto da segunda lista</span><input class="wzs-texto" maxlength="1000" value="${esc(texto)}"></label>` : ''}
+    ${subs.map((x, j) => `<fieldset class="wz-sub" data-id="${esc(x.id || '')}"><legend>Sub-opção ${j + 1}</legend>
+      <div class="wz-op-g"><label class="field"><span>Título na lista (até 24 letras)</span><input class="wzs-titulo" maxlength="24" value="${esc(x.titulo || '')}"></label>
+        <label class="field"><span>Descrição (até 72 letras)</span><input class="wzs-desc" maxlength="72" value="${esc(x.descricao || '')}"></label></div>
+      <label class="field"><span>Resposta automática ao escolher</span><textarea class="wzs-resp" rows="3" maxlength="2000">${esc(x.resposta || '')}</textarea></label>
+      <label class="field"><span>Quem recebe a conversa</span><select class="wzs-quem"><option value="">Continua com quem recebe as conversas novas</option>${eq.map(p => `<option value="${esc(p.id)}" ${x.responsavel === p.id ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select></label>
+      <div class="bar"><button class="btn ghost sm" data-act="wz-sub-mover" data-i="${i}" data-j="${j}" ${j ? '' : 'disabled'}>↑ Subir</button><button class="btn danger sm" data-act="wz-sub-tirar" data-i="${i}" data-j="${j}">Remover sub-opção</button></div></fieldset>`).join('')}
+    ${subs.length < 10 ? `<button class="btn ghost sm" data-act="wz-sub-add" data-i="${i}">＋ Adicionar sub-opção</button>` : ''}</div>`;
+}
+const wzLerOps = () => $$('#wzOps > .wz-op').map(f => ({ id: f.dataset.id, titulo: f.querySelector('.wzo-titulo').value.trim(), descricao: f.querySelector('.wzo-desc').value.trim(),
+  resposta: f.querySelector('.wzo-resp').value, departamento: f.querySelector('.wzo-dep').value, etiqueta: f.querySelector('.wzo-etq').value.trim(),
+  sub_texto: (f.querySelector('.wzs-texto') || {}).value || '',
+  subopcoes: [...f.querySelectorAll('.wz-sub')].map(g => ({ id: g.dataset.id, titulo: g.querySelector('.wzs-titulo').value.trim(), descricao: g.querySelector('.wzs-desc').value.trim(),
+    resposta: g.querySelector('.wzs-resp').value, responsavel: g.querySelector('.wzs-quem').value })) }));
 const wzOpsRedesenhar = ops => { W.opsEd = ops; $('#wzOps').innerHTML = wzOpsHtml(ops); };
 
 /* ---------- gavetas: transferir, orçamento, vincular cadastro ---------- */
@@ -4230,10 +4248,14 @@ Object.assign(acts, {
     const p = { auto_resposta: $('#wzc-auto').checked, recepcao_perfil_id: $('#wzc-recepcao_perfil_id').value, alerta_perfil_id: $('#wzc-alerta_perfil_id').value, alerta_minutos: +$('#wzc-min').value || 10,
       horario, msg_boas_vindas: $('#wzc-boas').value, msg_menu: $('#wzc-menu').value, msg_fora_horario: $('#wzc-fora').value, opcoes: wzLerOps() };
     if (p.opcoes.some(o => !o.titulo)) return toast('Cada opção precisa de um título.');
+    if (p.opcoes.some(o => o.subopcoes.some(x => !x.titulo))) return toast('Cada sub-opção precisa de um título.');
     if ($('#wzc-teste')) p.conta = { teste: $('#wzc-teste').checked };
     return wzSalvarCfg(p, 'Configurações salvas.');
   },
-  'wz-op-add': () => wzOpsRedesenhar([...wzLerOps(), { id: '', titulo: '', descricao: '', resposta: '', departamento: '', etiqueta: '' }]),
+  'wz-op-add': () => wzOpsRedesenhar([...wzLerOps(), { id: '', titulo: '', descricao: '', resposta: '', departamento: '', etiqueta: '', sub_texto: '', subopcoes: [] }]),
+  'wz-sub-add': e => { const l = wzLerOps(), o = l[+e.dataset.i]; if (!o.subopcoes.length && !o.sub_texto) o.sub_texto = 'Escolha uma opção:'; o.subopcoes.push({ id: '', titulo: '', descricao: '', resposta: '', responsavel: '' }); wzOpsRedesenhar(l); },
+  'wz-sub-tirar': e => { const l = wzLerOps(); l[+e.dataset.i].subopcoes.splice(+e.dataset.j, 1); wzOpsRedesenhar(l); },
+  'wz-sub-mover': e => { const l = wzLerOps(), a = l[+e.dataset.i].subopcoes, j = +e.dataset.j; if (j > 0) { [a[j - 1], a[j]] = [a[j], a[j - 1]]; wzOpsRedesenhar(l); } },
   'wz-op-tirar': e => { const l = wzLerOps(); l.splice(+e.dataset.i, 1); wzOpsRedesenhar(l); },
   'wz-op-mover': e => { const l = wzLerOps(), i = +e.dataset.i; if (i > 0) { [l[i - 1], l[i]] = [l[i], l[i - 1]]; wzOpsRedesenhar(l); } },
   'wz-salvar-membros': async () => {
