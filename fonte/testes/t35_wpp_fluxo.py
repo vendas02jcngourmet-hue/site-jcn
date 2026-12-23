@@ -30,7 +30,7 @@ try:
     ok([x['id'] for x in lista] == ['op:revenda', 'op:cliente', 'op:consumidor', 'op:outra'] and lista[0]['description'] == 'Quero catálogo e orçamento', 'lista com códigos e descrições das opções')
     # --- escolhe Revenda: resposta, etiqueta, departamento; continua com o David
     escolher('5517991110001', 'revenda', 'Revenda / lojista')
-    ok(saidas(cv).endswith('texto:Perfeito! Nosso atendimento de'), 'ao escolher Revenda: resposta da opção: ' + saidas(cv)[-60:])
+    ok(saidas(cv).endswith('interativo:Perfeito! Escolha a sua região'), 'ao escolher Revenda: segunda lista (regiões): ' + saidas(cv)[-60:])
     ok(banco(f"select (select chave from wpp_departamentos d where d.id = departamento_id) || '|' || assunto || '|' || responsavel_id from wpp_conversas where id = '{cv}'") == f'vendas|Revenda / lojista|{DAVID}', 'departamento Vendas, assunto da opção e continua com quem recebe (David)')
     ok(banco(f"select string_agg(e.nome, ',') from wpp_conversa_etiquetas ce join wpp_etiquetas e on e.id = ce.etiqueta_id where ce.conversa_id = '{cv}'") == 'Revenda', 'etiqueta Revenda na conversa')
     n = saidas(cv).count('|')
