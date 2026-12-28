@@ -7,6 +7,10 @@ from wpp_fixtures import *
 
 procs = subir_tudo()
 SHOTS = R + '/testes/shots/'; os.makedirs(SHOTS, exist_ok=True)
+def chega(pg, sel, ms=5000):
+    """o menu e o selo do WhatsApp aparecem quando a consulta de novidades responde (até 16 s fora da tela do WhatsApp)"""
+    try: pg.wait_for_selector(sel, timeout=ms)
+    except Exception: pass
 try:
     criar_equipe(); banco("update wpp_config set ativo = true")
     banco("insert into tg_destinos (chat_id, nome, perfil_id) select 111, 'David', id from perfis where email = 'david@jcn.test'")
@@ -25,6 +29,7 @@ try:
         # --- conversa nova chega
         webhook_http(aviso([texto('551791112222', 'Boa tarde! Quero orçamento de 2 fogões industriais', 'wamid.T1')], nomes={'551791112222': 'João Silva'}), 3)
         dv.goto(B); W(1000); entrar(dv, 'vendas', 'david@jcn.test', SENHA)
+        chega(dv, '.side [data-view=whatsapp] .badge')
         ok(any(x.startswith('WhatsApp') for x in nav(dv)), 'administrador vê o menu WhatsApp')
         ok(dv.locator('.side [data-view=whatsapp] .badge').count() == 1, 'selo no menu com a conversa nova')
         ir(dv, 'whatsapp'); W(1500)
@@ -53,7 +58,7 @@ try:
         dv.screenshot(path=SHOTS + 'wpp_1_recepcao.png')
         # --- Elaine entra (outra janela): menu visível, sem conversa
         el, errs2 = pagina(br, 1440, 900); el.goto(B); el.wait_for_timeout(1000); entrar(el, 'vendas', 'elaine@jcn.test', SENHA)
-        ok('WhatsApp' in nav(el), 'vendedora vê o menu WhatsApp'); ir(el, 'whatsapp'); el.wait_for_timeout(1500)
+        chega(el, '.side [data-view=whatsapp]'); ok('WhatsApp' in nav(el), 'vendedora vê o menu WhatsApp'); ir(el, 'whatsapp'); el.wait_for_timeout(1500)
         el.click('[data-act=wz-filtro][data-v=todas]'); el.wait_for_timeout(300)
         ok(el.locator('.wz-item').count() == 0, 'Elaine não vê a conversa que está com o David')
         ok(el.locator('[data-act=wz-aba][data-v=config]').count() == 0 and el.locator('[data-act=wz-aba][data-v=relatorio]').count() == 0, 'vendedora não tem Configurações nem Relatório')
@@ -121,7 +126,7 @@ try:
         ok(banco("select ativo from wpp_config") == 'f', 'administração desliga o módulo')
         el.wait_for_timeout(6000); ok('WhatsApp' not in nav(el), 'desligado: o menu some para a vendedora sem recarregar')
         ok('Produtos' in nav(dv) and any(x.startswith('WhatsApp') for x in nav(dv)), 'o resto do sistema continua; administração ainda vê o WhatsApp para religar')
-        dv.click('[data-act=wz-ligar]'); W(1500); el.wait_for_timeout(6000); ok('WhatsApp' in nav(el), 'religado: o menu volta para a vendedora')
+        dv.click('[data-act=wz-ligar]'); W(1500); chega(el, '.side [data-view=whatsapp]', 20000); ok('WhatsApp' in nav(el), 'religado: o menu volta para a vendedora')
         ok(not [e for e in errs + errs2 if 'favicon' not in e], 'sem erros no console: ' + ' | '.join(errs + errs2)[:300])
         ok(not recusas() or all(r[2] in (400, 403) for r in recusas()), 'recusas do servidor só as esperadas')
 finally:
