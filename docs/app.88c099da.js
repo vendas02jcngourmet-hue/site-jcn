@@ -2125,7 +2125,7 @@ function vLigacoes(u) {
     <label class="field"><span>Tratativa: o que foi conversado</span><textarea id="lg-tratativa" data-lg="tratativa" rows="3" placeholder="Ex.: falou com o João, pediu tabela de fogões industriais, vai ver com o sócio.">${esc(d.tratativa)}</textarea></label>
     <div class="grid-ret" style="margin-top:10px"><label class="field"><span>Retornar em (opcional)</span><input id="lg-retornar_em" type="date" data-lg="retornar_em" value="${esc(d.retornar_em)}" min="${hoje}"></label>
       <label class="field"><span>Às (hora que o cliente pediu)${d.retornar_em ? ' *' : ''}</span><input id="lg-retornar_hora" type="time" data-lg="retornar_hora" value="${esc(d.retornar_hora)}"></label>
-      <p class="note" style="align-self:end;margin:0 0 8px">🔔 15 minutos antes da hora marcada, chega o aviso no Telegram.</p></div>
+      <p class="note" style="align-self:end;margin:0 0 8px">🔔 No dia marcado, a loja aparece aqui embaixo, em "Retornos para hoje e atrasados".</p></div>
     ${crm().orcIndisponivel ? avisoOrc() : d.orc ? `<div class="orc-box" id="orcLig"><div class="galtop" style="margin:0 0 10px"><h3 style="margin:0">Orçamento desta ligação</h3><button class="linkbtn" data-act="lig-orc-tirar">Tirar o orçamento</button></div>${orcEditor(d.orc, 'lig', false)}</div>`
       : `<div class="bar" style="margin:12px 0 0"><button class="btn ghost sm" data-act="lig-orc">+ Adicionar orçamento</button><span class="note">Monte o orçamento com os itens que a loja pediu.</span></div>`}
     <p class="err" role="alert" id="lgErro" ${ui.ligErro ? '' : 'hidden'}>${esc(ui.ligErro || '')}</p>
@@ -2196,7 +2196,7 @@ function dProspect(dr, u) {
     <label class="field"><span>UF</span><select data-pd="uf">${UFS.map(x => `<option ${x === d.uf ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
     <label class="field"><span>Próximo contato (dia)</span><input type="date" data-pd="proximo_contato" value="${esc(d.proximo_contato)}"></label>
     <label class="field"><span>Hora do próximo contato</span><input type="time" data-pd="proximo_hora" value="${esc(d.proximo_hora)}"></label></div>
-  <p class="note" style="margin:6px 0 0">🔔 O aviso no Telegram chega 15 minutos antes do dia e da hora marcados.</p>
+  <p class="note" style="margin:6px 0 0">🔔 No dia marcado, a loja aparece na tela Ligações, em "Retornos para hoje e atrasados".</p>
   <label class="field" style="margin-top:10px"><span>Observações</span><textarea data-pd="observacoes" rows="3">${esc(d.observacoes)}</textarea></label>
   <p class="err" role="alert" ${dr.erro ? '' : 'hidden'}>${esc(dr.erro || '')}</p>
   <div class="foot"><button class="btn" data-act="prospect-salvar">Salvar dados</button><button class="btn ghost" data-act="fechar">Fechar</button>
@@ -2965,7 +2965,7 @@ document.addEventListener('input', ev => {
 document.addEventListener('change', ev => { const t = ev.target; if (/^rf-/.test(t.id || t.name || '') && ui.drawer && ui.drawer.tipo === 'cand') ui.drawer.fdraft = lerFicha('rf'); if (t.dataset && t.dataset.cd && ui.drawer && ui.drawer.draft) ui.drawer.draft[t.dataset.cd] = t.value; if (t.dataset && t.dataset.ag && ui.drawer && ui.drawer.ag) ui.drawer.ag[t.dataset.ag] = t.value; });
 
 /* ---------- Avisos no Telegram ----------
-   O banco manda as mensagens pelo robô da JCN (vendas, financeiro, RH, retornos de ligação e resumo das 8h).
+   O banco manda as mensagens pelo robô da JCN (vendas, financeiro, RH e resumo das 8h; o retorno de ligação aparece só no site).
    Aqui a administração guarda o código do robô, liga grupos e pessoas e escolhe o que cada um recebe.
    Cada pessoa da equipe também pode ligar o próprio Telegram para os avisos pessoais. */
 const SETORES_TG = { vendas: 'Vendas', financeiro: 'Financeiro', rh: 'RH', tudo: 'Tudo' };
@@ -2988,7 +2988,7 @@ function vAvisos(u) {
   const st = tg().status || {}, ds = tg().destinos, f = ui.tgNovo || (ui.tgNovo = { nome: '', setores: ['vendas'], perfil: '', grupo: true });
   const pessoas = state.usuarios.filter(x => x.papel !== 'ecommerce' && x.ativo);
   if (tg().indisponivel) return `<h1>Avisos no Telegram</h1><div class="panel"><p style="margin:0"><b>Falta um passo no banco.</b> Rode o arquivo <b>atualizacao-5.sql</b> no Supabase (SQL Editor, colar tudo, Run).</p></div>`;
-  return `<h1>Avisos no Telegram</h1><p class="sub">O site manda avisos pelo robô da JCN no Telegram: vendas, financeiro, RH, retornos de ligação na hora marcada e um resumo todo dia às 8h.</p>
+  return `<h1>Avisos no Telegram</h1><p class="sub">O site manda avisos pelo robô da JCN no Telegram: vendas, financeiro, RH e um resumo todo dia às 8h. Os retornos de ligação aparecem só no site, na tela Ligações.</p>
   <div class="panel"><h2>1. Robô da JCN ${st.token ? chip(['Ligado', 'ok']) : chip(['Falta o código', 'warn'])}</h2>
     ${st.token ? `<p class="note" style="margin:0 0 8px">Enviados nas últimas 24 horas: ${st.enviados_24h || 0}${st.falhas_24h ? ` · <b class="bad-t">falhas: ${st.falhas_24h}</b>` : ''} · na fila: ${st.pendentes || 0}${st.cron ? '' : ' · <b class="bad-t">o relógio de envio não está ligado: rode de novo o atualizacao-5.sql</b>'}</p>
       ${st.ultimo_erro ? `<p class="note">Último erro do Telegram: ${esc(String(st.ultimo_erro).slice(0, 200))}</p>` : ''}` : `<ol class="tg-passos"><li>No Telegram, procure <b>@BotFather</b> e envie <code>/newbot</code>.</li><li>Dê um nome (ex.: <b>JCN Gourmet Avisos</b>) e um usuário terminado em <b>bot</b> (ex.: <b>jcngourmet_avisos_bot</b>).</li><li>O BotFather responde com um código parecido com <code>123456789:ABCdef...</code>. Cole aqui embaixo.</li></ol>`}
@@ -3014,7 +3014,7 @@ function vAvisos(u) {
     <li><b>Vendas:</b> pedido novo (venda interna, e-commerce e loja do site), pagamento confirmado, pedido enviado, loja que virou cliente.</li>
     <li><b>Financeiro:</b> PIX para conferir, boleto para aprovar e, às 8h, as parcelas que vencem no dia ou estão atrasadas.</li>
     <li><b>RH:</b> currículo novo, reunião em 1 hora e em 15 minutos, e às 8h as reuniões do dia.</li>
-    <li><b>Pessoais:</b> o retorno de ligação na hora que o cliente pediu, os retornos do dia às 8h, e o pagamento confirmado ou recusado dos pedidos da pessoa. Quem não ligou o próprio Telegram recebe isso no grupo de Vendas.</li></ul></div>`;
+    <li><b>Pessoais:</b> o pagamento confirmado ou recusado dos pedidos da pessoa. Quem não ligou o próprio Telegram recebe isso no grupo de Vendas.</li></ul></div>`;
 }
 // currículos mandados em foto no grupo do RH: o que falta e se a função do Supabase está respondendo
 function painelCvTG(st, ds) {
@@ -3031,7 +3031,7 @@ function painelCvTG(st, ds) {
 function dMeuTG(dr, u) {
   const m = meuTG(u);
   return `<h2 class="dt">Meus avisos no Telegram</h2>
-  ${m ? `<p>${chip(['Ligado', 'ok'])} Os seus avisos pessoais chegam no Telegram (${esc(m.nome)}).</p>` : '<p>Ligue o seu Telegram para receber os seus avisos: o retorno de ligação na hora que o cliente pediu, os retornos do dia às 8h e o pagamento dos seus pedidos.</p>'}
+  ${m ? `<p>${chip(['Ligado', 'ok'])} Os seus avisos pessoais chegam no Telegram (${esc(m.nome)}).</p>` : '<p>Ligue o seu Telegram para receber o aviso de pagamento dos seus pedidos. Os retornos de ligação aparecem no site, na tela Ligações.</p>'}
   ${m ? '' : `<button class="btn" data-act="tg-meu-codigo">Gerar meu código</button>${blocoCodigo(dr.cod)}`}
   <div class="foot"><button class="btn ghost" data-act="fechar">Fechar</button></div>`;
 }

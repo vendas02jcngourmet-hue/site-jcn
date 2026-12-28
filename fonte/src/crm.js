@@ -50,7 +50,7 @@ function vLigacoes(u) {
     <label class="field"><span>Tratativa: o que foi conversado</span><textarea id="lg-tratativa" data-lg="tratativa" rows="3" placeholder="Ex.: falou com o João, pediu tabela de fogões industriais, vai ver com o sócio.">${esc(d.tratativa)}</textarea></label>
     <div class="grid-ret" style="margin-top:10px"><label class="field"><span>Retornar em (opcional)</span><input id="lg-retornar_em" type="date" data-lg="retornar_em" value="${esc(d.retornar_em)}" min="${hoje}"></label>
       <label class="field"><span>Às (hora que o cliente pediu)${d.retornar_em ? ' *' : ''}</span><input id="lg-retornar_hora" type="time" data-lg="retornar_hora" value="${esc(d.retornar_hora)}"></label>
-      <p class="note" style="align-self:end;margin:0 0 8px">🔔 15 minutos antes da hora marcada, chega o aviso no Telegram.</p></div>
+      <p class="note" style="align-self:end;margin:0 0 8px">🔔 No dia marcado, a loja aparece aqui embaixo, em "Retornos para hoje e atrasados".</p></div>
     ${crm().orcIndisponivel ? avisoOrc() : d.orc ? `<div class="orc-box" id="orcLig"><div class="galtop" style="margin:0 0 10px"><h3 style="margin:0">Orçamento desta ligação</h3><button class="linkbtn" data-act="lig-orc-tirar">Tirar o orçamento</button></div>${orcEditor(d.orc, 'lig', false)}</div>`
       : `<div class="bar" style="margin:12px 0 0"><button class="btn ghost sm" data-act="lig-orc">+ Adicionar orçamento</button><span class="note">Monte o orçamento com os itens que a loja pediu.</span></div>`}
     <p class="err" role="alert" id="lgErro" ${ui.ligErro ? '' : 'hidden'}>${esc(ui.ligErro || '')}</p>
@@ -121,7 +121,7 @@ function dProspect(dr, u) {
     <label class="field"><span>UF</span><select data-pd="uf">${UFS.map(x => `<option ${x === d.uf ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
     <label class="field"><span>Próximo contato (dia)</span><input type="date" data-pd="proximo_contato" value="${esc(d.proximo_contato)}"></label>
     <label class="field"><span>Hora do próximo contato</span><input type="time" data-pd="proximo_hora" value="${esc(d.proximo_hora)}"></label></div>
-  <p class="note" style="margin:6px 0 0">🔔 O aviso no Telegram chega 15 minutos antes do dia e da hora marcados.</p>
+  <p class="note" style="margin:6px 0 0">🔔 No dia marcado, a loja aparece na tela Ligações, em "Retornos para hoje e atrasados".</p>
   <label class="field" style="margin-top:10px"><span>Observações</span><textarea data-pd="observacoes" rows="3">${esc(d.observacoes)}</textarea></label>
   <p class="err" role="alert" ${dr.erro ? '' : 'hidden'}>${esc(dr.erro || '')}</p>
   <div class="foot"><button class="btn" data-act="prospect-salvar">Salvar dados</button><button class="btn ghost" data-act="fechar">Fechar</button>
