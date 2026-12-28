@@ -659,12 +659,13 @@ function entrarComo(u) {
 }
 
 function renderApp() {
+  telaVelha = false;
   const u = eu(), app = $('#app');
   if (!u) { if (wzT) { clearInterval(wzT); wzT = null; W.pronto = false; W.aberta = null; W.conversas = []; } app.innerHTML = vLogin(); $('.login-art').style.backgroundImage = `url(${IMG.cover})`; return; }
   if ((u.papel === 'admin' || u.papel === 'vendedor') && !wzT) wzLigar();         // WhatsApp: novidades e avisos de conversa nova
   const nav = (NAV[u.papel] || NAV.vendedor).filter(n => n[0] !== 'whatsapp' || wzMenu(u)); if (!nav.find(n => n[0] === ui.view)) ui.view = nav[0][0];
   const views = { produtos: vProdutos, categorias: vCategorias, conteudo: vConteudo, catalogo: vCatalogo, regioes: vRegioes, lojas: vLojas, loja: vLoja, carrinho: vCarrinho, 'novo-pedido': vNovoPedido, orcamentos: vOrcamentos, pedidos: vPedidos, financeiro: vFinanceiro, usuarios: vUsuarios, galeria: vGaleria, rh: vRH, 'rh-agenda': vAgendaRH, 'rh-equipe': vEquipeRH, avisos: vAvisos, ligacoes: vLigacoes, clientes: vClientes, 'rel-lig': vRelLig, whatsapp: vWhatsapp };
-  const selo = id => { const n = id === 'whatsapp' ? W.minhasNovas + W.naoLidas : id === 'carrinho' ? qtdCarrinho() : (id === 'pedidos' || id === 'financeiro') && ehFin(u) ?  state.pedidos.filter(p => id === 'financeiro' ? ehBoleto(p) && paraConferir(p) : paraConferir(p)).length : 0; return n ? `<span class="badge" aria-label="${n} ${id === 'carrinho' ? 'no carrinho' : id === 'whatsapp' ? 'no WhatsApp' : id === 'financeiro' ? 'boletos para aprovar' : 'com pagamento para conferir'}">${n}</span>` : ''; };
+  const selo = id => { if (id === 'ligacoes') return seloLig(u); const n = id === 'whatsapp' ? W.minhasNovas + W.naoLidas : id === 'carrinho' ? qtdCarrinho() : (id === 'pedidos' || id === 'financeiro') && ehFin(u) ?  state.pedidos.filter(p => id === 'financeiro' ? ehBoleto(p) && paraConferir(p) : paraConferir(p)).length : 0; return n ? `<span class="badge" aria-label="${n} ${id === 'carrinho' ? 'no carrinho' : id === 'whatsapp' ? 'no WhatsApp' : id === 'financeiro' ? 'boletos para aprovar' : 'com pagamento para conferir'}">${n}</span>` : ''; };
   app.innerHTML = `<div class="shell">
     <aside class="side">
       <span class="logo on-dark"><b>JCN</b><i>GOURMET</i></span>
@@ -1141,7 +1142,7 @@ const acts = {
     if (a !== b) { ui.drawer.erro = 'As duas senhas não estão iguais.'; return renderDrawer(); }
     try { await SB.trocarSenha(a); fecharDrawer(); toast('Senha trocada.'); } catch (err) { ui.drawer.erro = msgErro(err); renderDrawer(); }
   },
-  'nav': e => { ui.view = e.dataset.view; ui.acesso = null; try { sessionStorage.setItem('jcn-tela', ui.view); } catch (err) { } renderApp(); scrollTo(0, 0); },
+  'nav': e => { ui.view = e.dataset.view; ui.acesso = null; try { sessionStorage.setItem('jcn-tela', ui.view); } catch (err) { } renderApp(); scrollTo(0, 0); if (ui.view === 'ligacoes') irRetornos(); },
   'fechar': fecharDrawer,
   'fundo': (e, ev) => { if (ev.target === e) fecharDrawer(); },
   'fechar-viewer': () => { const v = $('.viewer'); if (v) v.remove(); },
@@ -2110,6 +2111,18 @@ function retornosPendentes(u, soMeus) {
     .filter(p => !soMeus || p.vendedora_id === u.id || (ligDe(p.id)[0] || {}).vendedor_id === u.id)
     .sort((a, b) => (a.proximo_contato + (a.proximo_hora || '99')) < (b.proximo_contato + (b.proximo_hora || '99')) ? -1 : 1);
 }
+// bolinha vermelha do menu Ligações: o mesmo número da lista "Retornos para hoje e atrasados"
+function seloLig(u) {
+  const n = u && ['admin', 'vendedor'].includes(u.papel) ? retornosPendentes(u, u.papel !== 'admin').length : 0;
+  return n ? `<span class="badge verm" aria-label="${n} ${n === 1 ? 'retorno pendente' : 'retornos pendentes'}">${n}</span>` : '';
+}
+function atualizarSeloLig() {                                          // troca só a bolinha, sem mexer na tela de quem está digitando
+  const b = $('.side [data-view=ligacoes]'); if (!b) return;
+  const s = $('.badge', b); if (s) s.remove();
+  b.insertAdjacentHTML('beforeend', seloLig(eu()));
+}
+// o menu Ligações abre direto na lista quando há retorno pendente
+function irRetornos() { const l = $('#retornosLig'); if (l && l.dataset.n !== '0') l.scrollIntoView(); }
 const linhaLig = (l, mostraVend) => { const p = prospectDe(l.prospect_id) || {}; return `<tr><td>${dataBR(diaDe(l.feita_em))}<div class="note">${horaDe(l.feita_em)}</div></td>
   <td><button class="linkbtn" data-act="abrir-prospect" data-id="${esc(l.prospect_id)}"><b>${esc(p.loja || '—')}</b></button><div class="note">${esc(p.comprador || '')}${p.comprador ? ' · ' : ''}${esc(telFmt(p.telefone || ''))}</div></td>
   <td>${esc(p.cidade || '')}${p.uf ? '/' + esc(p.uf) : ''}</td>${mostraVend ? `<td>${esc(nomeVend(l.vendedor_id))}</td>` : ''}
@@ -2139,7 +2152,7 @@ function vLigacoes(u) {
       : `<div class="bar" style="margin:12px 0 0"><button class="btn ghost sm" data-act="lig-orc">+ Adicionar orçamento</button><span class="note">Monte o orçamento com os itens que a loja pediu.</span></div>`}
     <p class="err" role="alert" id="lgErro" ${ui.ligErro ? '' : 'hidden'}>${esc(ui.ligErro || '')}</p>
     <div class="bar" style="margin:12px 0 0"><button class="btn" data-act="lig-salvar">${d.orc ? 'Salvar ligação e orçamento' : 'Salvar ligação'}</button><button class="btn ghost" data-act="lig-limpar">Limpar</button></div></div>
-  <div class="panel"><div class="galtop" style="margin:0 0 10px"><h2 style="margin:0">Retornos para hoje e atrasados (${ret.length})</h2>
+  <div class="panel" id="retornosLig" data-n="${ret.length}"><div class="galtop" style="margin:0 0 10px"><h2 style="margin:0">Retornos para hoje e atrasados (${ret.length})</h2>
     </div>
     ${ret.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Retornar</th><th>Loja</th><th>Cidade</th><th>Situação</th>${adm ? '<th>Vendedora</th>' : ''}<th>Última tratativa</th></tr></thead><tbody>
       ${ret.map(p => `<tr><td>${p.proximo_contato < hoje ? `<span class="chip bad">${dataBR(p.proximo_contato)}</span>` : '<span class="chip info">Hoje</span>'}${p.proximo_hora ? `<div class="note"><b>às ${p.proximo_hora.slice(0, 5)}</b></div>` : ''}</td>
@@ -4481,6 +4494,7 @@ async function carregarCRM() {
     return;
   }
   await carregarOrcs();
+  atualizarSeloLig();
 }
 // orçamentos (atualização 3): se ainda não rodou, o resto das ligações continua funcionando
 async function carregarOrcs() {
@@ -4828,13 +4842,20 @@ const API = {};
 Object.keys(NUCLEO).forEach(k => { API[k] = (...a) => { let r; return naFila(() => (r = NUCLEO[k](...a))).then(() => r); }; });
 
 /* ---------- atualização periódica: o que outra pessoa gravou aparece sem recarregar a página ---------- */
-let tRelogio = null;
+let tRelogio = null, telaVelha = false, diaTela = '';                   // telaVelha: os dados mudaram enquanto a pessoa digitava e a tela ainda não foi redesenhada
+async function atualizarDigitando() {                                 // quem está digitando recebe só a bolinha do menu Ligações
+  const u = eu(); if (!u || !['admin', 'vendedor'].includes(u.papel) || $('#app').hidden) return;
+  const antes = JSON.stringify(state.crm);
+  try { await carregarCRM(); } catch (e) { return; }
+  if (antes !== JSON.stringify(state.crm)) telaVelha = true;
+}
 function ligarRelogio() {
-  clearInterval(tRelogio);
+  clearInterval(tRelogio); diaTela = hojeISO();
   tRelogio = setInterval(() => {
     if (document.hidden || ocupados) return;
+    if (diaTela !== hojeISO()) { telaVelha = true; diaTela = hojeISO(); }          // virou o dia: os retornos de hoje entram na lista
     const a = document.activeElement;
-    if (a && a.matches && a.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select')) return;      // não mexe na tela de quem está digitando
+    if (a && a.matches && a.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select')) { naFila(atualizarDigitando); return; }      // não mexe na tela de quem está digitando
     naFila(async () => {
       const antes = JSON.stringify([state.pedidos, state.usuarios, state.daqui, state.crm, state.rh, (state.tg || {}).destinos]), dentro = !!sessao;
       try { if (dentro) await carregarContas(); await carregarPedidos(); } catch (e) { return; }
@@ -4842,7 +4863,8 @@ function ligarRelogio() {
         try { await NUCLEO.sair(); } catch (e) { sessao = null; }
         ui.erro = 'Esta conta foi desativada. Fale com a administração da JCN.'; fecharDrawer(); if (!$('#app').hidden) renderApp(); return;
       }
-      if (antes !== JSON.stringify([state.pedidos, state.usuarios, state.daqui, state.crm, state.rh, (state.tg || {}).destinos])) redesenhar();
+      if (antes !== JSON.stringify([state.pedidos, state.usuarios, state.daqui, state.crm, state.rh, (state.tg || {}).destinos])) telaVelha = true;
+      if (telaVelha) { telaVelha = !$('#app').hidden; redesenhar(); }
     });
   }, (CONFIG.segundos_entre_atualizacoes || 30) * 1000);
 }

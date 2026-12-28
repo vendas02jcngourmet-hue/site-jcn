@@ -117,12 +117,13 @@ function entrarComo(u) {
 }
 
 function renderApp() {
+  telaVelha = false;
   const u = eu(), app = $('#app');
   if (!u) { if (wzT) { clearInterval(wzT); wzT = null; W.pronto = false; W.aberta = null; W.conversas = []; } app.innerHTML = vLogin(); $('.login-art').style.backgroundImage = `url(${IMG.cover})`; return; }
   if ((u.papel === 'admin' || u.papel === 'vendedor') && !wzT) wzLigar();         // WhatsApp: novidades e avisos de conversa nova
   const nav = (NAV[u.papel] || NAV.vendedor).filter(n => n[0] !== 'whatsapp' || wzMenu(u)); if (!nav.find(n => n[0] === ui.view)) ui.view = nav[0][0];
   const views = { produtos: vProdutos, categorias: vCategorias, conteudo: vConteudo, catalogo: vCatalogo, regioes: vRegioes, lojas: vLojas, loja: vLoja, carrinho: vCarrinho, 'novo-pedido': vNovoPedido, orcamentos: vOrcamentos, pedidos: vPedidos, financeiro: vFinanceiro, usuarios: vUsuarios, galeria: vGaleria, rh: vRH, 'rh-agenda': vAgendaRH, 'rh-equipe': vEquipeRH, avisos: vAvisos, ligacoes: vLigacoes, clientes: vClientes, 'rel-lig': vRelLig, whatsapp: vWhatsapp };
-  const selo = id => { const n = id === 'whatsapp' ? W.minhasNovas + W.naoLidas : id === 'carrinho' ? qtdCarrinho() : (id === 'pedidos' || id === 'financeiro') && ehFin(u) ?  state.pedidos.filter(p => id === 'financeiro' ? ehBoleto(p) && paraConferir(p) : paraConferir(p)).length : 0; return n ? `<span class="badge" aria-label="${n} ${id === 'carrinho' ? 'no carrinho' : id === 'whatsapp' ? 'no WhatsApp' : id === 'financeiro' ? 'boletos para aprovar' : 'com pagamento para conferir'}">${n}</span>` : ''; };
+  const selo = id => { if (id === 'ligacoes') return seloLig(u); const n = id === 'whatsapp' ? W.minhasNovas + W.naoLidas : id === 'carrinho' ? qtdCarrinho() : (id === 'pedidos' || id === 'financeiro') && ehFin(u) ?  state.pedidos.filter(p => id === 'financeiro' ? ehBoleto(p) && paraConferir(p) : paraConferir(p)).length : 0; return n ? `<span class="badge" aria-label="${n} ${id === 'carrinho' ? 'no carrinho' : id === 'whatsapp' ? 'no WhatsApp' : id === 'financeiro' ? 'boletos para aprovar' : 'com pagamento para conferir'}">${n}</span>` : ''; };
   app.innerHTML = `<div class="shell">
     <aside class="side">
       <span class="logo on-dark"><b>JCN</b><i>GOURMET</i></span>
@@ -599,7 +600,7 @@ const acts = {
     if (a !== b) { ui.drawer.erro = 'As duas senhas não estão iguais.'; return renderDrawer(); }
     try { await SB.trocarSenha(a); fecharDrawer(); toast('Senha trocada.'); } catch (err) { ui.drawer.erro = msgErro(err); renderDrawer(); }
   },
-  'nav': e => { ui.view = e.dataset.view; ui.acesso = null; try { sessionStorage.setItem('jcn-tela', ui.view); } catch (err) { } renderApp(); scrollTo(0, 0); },
+  'nav': e => { ui.view = e.dataset.view; ui.acesso = null; try { sessionStorage.setItem('jcn-tela', ui.view); } catch (err) { } renderApp(); scrollTo(0, 0); if (ui.view === 'ligacoes') irRetornos(); },
   'fechar': fecharDrawer,
   'fundo': (e, ev) => { if (ev.target === e) fecharDrawer(); },
   'fechar-viewer': () => { const v = $('.viewer'); if (v) v.remove(); },

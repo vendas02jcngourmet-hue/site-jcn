@@ -150,6 +150,7 @@ async function carregarCRM() {
     return;
   }
   await carregarOrcs();
+  atualizarSeloLig();
 }
 // orçamentos (atualização 3): se ainda não rodou, o resto das ligações continua funcionando
 async function carregarOrcs() {
@@ -497,13 +498,20 @@ const API = {};
 Object.keys(NUCLEO).forEach(k => { API[k] = (...a) => { let r; return naFila(() => (r = NUCLEO[k](...a))).then(() => r); }; });
 
 /* ---------- atualização periódica: o que outra pessoa gravou aparece sem recarregar a página ---------- */
-let tRelogio = null;
+let tRelogio = null, telaVelha = false, diaTela = '';                   // telaVelha: os dados mudaram enquanto a pessoa digitava e a tela ainda não foi redesenhada
+async function atualizarDigitando() {                                 // quem está digitando recebe só a bolinha do menu Ligações
+  const u = eu(); if (!u || !['admin', 'vendedor'].includes(u.papel) || $('#app').hidden) return;
+  const antes = JSON.stringify(state.crm);
+  try { await carregarCRM(); } catch (e) { return; }
+  if (antes !== JSON.stringify(state.crm)) telaVelha = true;
+}
 function ligarRelogio() {
-  clearInterval(tRelogio);
+  clearInterval(tRelogio); diaTela = hojeISO();
   tRelogio = setInterval(() => {
     if (document.hidden || ocupados) return;
+    if (diaTela !== hojeISO()) { telaVelha = true; diaTela = hojeISO(); }          // virou o dia: os retornos de hoje entram na lista
     const a = document.activeElement;
-    if (a && a.matches && a.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select')) return;      // não mexe na tela de quem está digitando
+    if (a && a.matches && a.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select')) { naFila(atualizarDigitando); return; }      // não mexe na tela de quem está digitando
     naFila(async () => {
       const antes = JSON.stringify([state.pedidos, state.usuarios, state.daqui, state.crm, state.rh, (state.tg || {}).destinos]), dentro = !!sessao;
       try { if (dentro) await carregarContas(); await carregarPedidos(); } catch (e) { return; }
@@ -511,7 +519,8 @@ function ligarRelogio() {
         try { await NUCLEO.sair(); } catch (e) { sessao = null; }
         ui.erro = 'Esta conta foi desativada. Fale com a administração da JCN.'; fecharDrawer(); if (!$('#app').hidden) renderApp(); return;
       }
-      if (antes !== JSON.stringify([state.pedidos, state.usuarios, state.daqui, state.crm, state.rh, (state.tg || {}).destinos])) redesenhar();
+      if (antes !== JSON.stringify([state.pedidos, state.usuarios, state.daqui, state.crm, state.rh, (state.tg || {}).destinos])) telaVelha = true;
+      if (telaVelha) { telaVelha = !$('#app').hidden; redesenhar(); }
     });
   }, (CONFIG.segundos_entre_atualizacoes || 30) * 1000);
 }
