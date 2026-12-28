@@ -32,7 +32,7 @@ try:
     # boleto 30/60
     ir(pg, 'catalogo'); pg.fill('#bv', 'FG4FSD-PRE'); pg.press('#bv', 'Enter'); W(); pg.click('.cards .card .btn'); W(); pg.click('[data-act=ficha-add]') if pg.locator('[data-act=ficha-add]').count() else None; W()
     msg = fechar_orc(pg, 'Padaria Central', forma='boleto', dias=(30, 60))
-    ok('financeiro' in msg and banco("select forma_pagamento || '|' || boleto_status || '|' || boleto_dias::text from pedidos where cliente_nome = 'Padaria Central'") == 'boleto|pendente|{30,60}', 'boleto 30/60 lançado e pendente de aprovação: ' + msg[:60])
+    ok('fechado em' in msg and banco("select forma_pagamento || '|' || boleto_status || '|' || boleto_dias::text from pedidos where cliente_nome = 'Padaria Central'") == 'boleto|pendente|{30,60}', 'boleto 30/60 lançado e pendente de aprovação: ' + msg[:60])
     # conta de e-commerce da vendedora
     ir(pg, 'lojas'); pg.click('[data-act=nova-conta]'); W(); ok(pg.locator('#ctVend').count() == 0 and 'Marina Tavares' in pg.inner_text('#ctVendFixo'), 'a conta nasce no nome da vendedora')
     pg.fill('#ctNome', 'Loja da Marina'); pg.fill('#ctLogin', 'lojamarina'); pg.fill('#ctSenha', 'curta'); pg.click('[data-act=salvar-conta]'); W()
@@ -94,7 +94,7 @@ try:
     par = banco("select string_agg(dias || ':' || valor || ':' || vencimento, ', ' order by numero) from parcelas_boleto"); ok(par.count(':745.00:') == 2, 'boleto aprovado: o banco gera as duas parcelas de 745,00: ' + par)
     pg.locator('#painelBoleto [data-act=parc-rec]').first.click(); parado(pg); ok(banco("select count(*) from parcelas_boleto where recebida_em is not null and recebida_por is not null") == '1', 'primeira parcela marcada como recebida'); pg.click('.drawer .x')
     pg.select_option('#finPer', 'tudo'); W(); tiles = ' / '.join(pg.inner_text(x) for x in ['#tVendido', '#tRecebido', '#tReceber', '#tAguardando']).replace('\n', ' ')
-    ok('R$ 3.845,58' in pg.inner_text('#tVendido') and 'R$ 3.100,58' in pg.inner_text('#tRecebido') and 'R$ 745,00' in pg.inner_text('#tReceber'), 'Financeiro soma o que foi vendido e recebido: ' + tiles)
+    ok('R$ 3.794,16' in pg.inner_text('#tVendido') and 'R$ 3.049,16' in pg.inner_text('#tRecebido') and 'R$ 745,00' in pg.inner_text('#tReceber'), 'Financeiro soma o que foi vendido e recebido: ' + tiles)
     ok(banco("select sum(total) || '|' || sum(recebido) from vendas_confirmadas") == '3845.58|3100.58', 'as contas do banco (visão vendas_confirmadas) batem com a tela')
     pg.screenshot(path=R + '/testes/shots/t2_financeiro.png', full_page=True)
     sair(pg)

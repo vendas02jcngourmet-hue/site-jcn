@@ -1113,7 +1113,7 @@ async function baixarArquivo(id) {
 /* ---------- ações ---------- */
 function porNoPedido(id, q) {                                         // "Adicionar ao orçamento" do catálogo: entra no orçamento que está sendo montado
   const p = prod(id); if (!p) return;
-  const d = ui.orcEd && !ui.orcEd.pedido_id ? ui.orcEd : (ui.orcEd = novoOrcEd());
+  const d = ui.orcEd && !fechadoOrc(ui.orcEd) ? ui.orcEd : (ui.orcEd = novoOrcEd());
   d.itens = d.itens.filter(i => i.produto_id || (i.descricao || '').trim());
   const ja = d.itens.find(i => i.produto_id === id);
   if (ja) ja.quantidade = Math.min(9999, (+ja.quantidade || 0) + q); else d.itens.push({ produto_id: p.id, descricao: rotulo(p), codigo: p.codigo || '', quantidade: q, preco_unit: semTabela(d, 'oe') ? 0 : comPct(p.preco, pctOrc(d, 'oe')) });
@@ -3105,7 +3105,9 @@ const totalOrc = o => dinheiro(subtotalOrc(o) - descontoOrc(o));
 const totaisOrc = (d, onde) => `<div class="orc-totais" id="orcTotais-${onde}">${descPctOrc(d) ? `<p class="orc-linha">Subtotal <b id="orcSubtotal-${onde}">${brl(subtotalOrc(d))}</b></p>
     <p class="orc-linha orc-desc">Desconto PIX (${PIX_DESC}%) <b id="orcDesconto-${onde}">− ${brl(descontoOrc(d))}</b></p>` : ''}
     <p class="orc-total">Total <b id="orcTotal-${onde}">${brl(totalOrc(d))}</b></p></div>`;
-const podeOrc = (o, u) => u && (u.papel === 'admin' || (['vendedor', 'representante'].includes(u.papel) && (!o.id || o.vendedor_id === u.id)));
+// Fechado (atualização 26): não muda mais, nem para a administração; ela pode reabrir. O fechamento não gera pedido.
+const fechadoOrc = o => o.situacao === 'concluido' || !!o.pedido_id;
+const podeOrc = (o, u) => u && !(o.id && fechadoOrc(o)) && (u.papel === 'admin' || (['vendedor', 'representante'].includes(u.papel) && (!o.id || o.vendedor_id === u.id)));
 const itemVazio = () => ({ produto_id: '', descricao: '', codigo: '', quantidade: 1, preco_unit: 0 });
 const novoOrc = pid => ({ id: '', prospect_id: pid || '', desconto_pct: 0, situacao: 'aberto', validade: somaDias(hojeISO(), 7), obs: '', motivo: '', motivo_detalhe: '', itens: [], aba: 'itens' });
 const rascunhoOrc = o => ({ id: o.id, numero: o.numero, prospect_id: o.prospect_id, ligacao_id: o.ligacao_id, vendedor_id: o.vendedor_id, criado_em: o.criado_em, situacao: o.situacao, validade: o.validade || '', obs: o.obs || '',
@@ -3238,14 +3240,20 @@ function dOrcamento(dr, u) {
   return `<h2 class="dt">${d.id ? `Orçamento nº ${esc(d.numero)}` : 'Novo orçamento'}</h2>
   <p class="note"><button class="linkbtn" data-act="abrir-prospect" data-id="${esc(p.id)}"><b>${esc(p.loja)}</b></button> · ${esc(p.cidade)}/${esc(p.uf)}${p.comprador ? ' · ' + esc(p.comprador) : ''}
     ${d.id ? `<br>Feito em ${dataBR(diaDe(d.criado_em))} por ${esc(nomeVend(d.vendedor_id))}` : ''}</p>
-  ${so ? '<p class="note">Só quem fez o orçamento ou a administração pode alterá-lo.</p>' : ''}
+  ${d.id && fechadoOrc(d) ? histOrc(d) : so ? '<p class="note">Só quem fez o orçamento ou a administração pode alterá-lo.</p>' : ''}
   ${orcEditor(d, 'dr', so)}
   <p class="err" role="alert" ${dr.erro ? '' : 'hidden'}>${esc(dr.erro || '')}</p>
   <div class="foot">${so ? '' : `<button class="btn" data-act="orc-salvar">${d.id ? 'Salvar orçamento' : 'Criar orçamento'}</button>`}
     ${d.id ? `<a class="btn ghost" href="https://wa.me/55${esc(p.telefone)}?text=${encodeURIComponent(textoOrc(d, p))}" target="_blank" rel="noopener">Enviar pelo WhatsApp</a>` : ''}
-    ${d.id ? `<button class="btn ghost" data-act="oe-abrir" data-id="${esc(d.id)}">Abrir completo (PDF e fechar)</button>` : ''}
+    ${d.id ? `<button class="btn ghost" data-act="oe-abrir" data-id="${esc(d.id)}">${fechadoOrc(d) ? 'Abrir completo (PDF)' : 'Abrir completo (PDF e fechar)'}</button>` : ''}
     <button class="btn ghost" data-act="fechar">Fechar</button>
-    ${adm && d.id ? `<button class="btn danger" data-act="orc-apagar" data-confirm="Confirmar: apagar orçamento">Apagar</button>` : ''}</div>`;
+    ${adm && d.id && !fechadoOrc(d) ? `<button class="btn danger" data-act="orc-apagar" data-confirm="Confirmar: apagar orçamento">Apagar</button>` : ''}</div>`;
+}
+// quem fechou e quem reabriu, com data, hora, forma de pagamento e valor (vem do banco: a tela só mostra)
+const formaTxt = h => h.forma_pagamento === 'boleto' ? `boleto parcelado (${(h.boleto_dias || []).join('/')} dias)` : h.forma_pagamento === 'pix' ? (Number(h.desconto_pct) > 0 ? `PIX com ${PIX_DESC}% de desconto` : 'PIX') : 'forma de pagamento a combinar';
+function histOrc(d) {
+  const h = (orcDe(d.id) || {}).historico || []; if (!h.length) return '';
+  return `<div class="note" id="histOrc" style="margin:0 0 12px">${h.map(x => `<div><b>${x.acao === 'fechado' ? 'Fechado' : 'Reaberto'}</b> em ${dtHora(x.em)} por <b>${esc(x.por_nome || '—')}</b>${x.acao === 'fechado' ? `: ${esc(formaTxt(x))}, total de <b>${brl(x.total)}</b>` : ''}</div>`).join('')}</div>`;
 }
 function textoOrc(d, p) {
   return [`Olá${p.comprador ? ', ' + p.comprador : ''}! Segue o orçamento nº ${d.numero} da JCN Gourmet:`, '']
@@ -3384,7 +3392,8 @@ document.addEventListener('change', ev => { const t = ev.target; if (t.dataset &
 /* ---------- Orçamentos (no lugar de "Lançar pedido") ----------
    O vendedor (ou representante) monta o orçamento para qualquer cliente, com os produtos por cliques,
    as condições de venda e o PDF caprichado para mandar ao cliente. "Em aberto" enquanto negocia;
-   "Fechar orçamento" cria o pedido que segue para o faturamento (Pedidos), com os preços combinados. */
+   "Fechar orçamento" só marca como fechado, com quem fechou, quando, o valor e a forma de pagamento (atualização 26):
+   não cria pedido nem manda nada para o financeiro. Só a administração reabre. */
 const FORMAS_ORC = { a_combinar: 'A combinar', pix: `PIX (${PIX_DESC}% de desconto)`, boleto: 'Boleto parcelado' };
 const FRETES_ORC = ['CIF (por conta da JCN)', 'FOB (por conta do cliente)', 'A combinar'];
 const EMPRESA_PADRAO = { nome: 'JCN Gourmet', razao: '', cnpj: '', endereco: 'Rua Araraquara, 710 - Vila Rodrigues - Catanduva/SP', telefone: '(17) 99633-2037',
@@ -3424,7 +3433,7 @@ function vOrcamentos(u) {
   const f = ui.orcLista || (ui.orcLista = { sit: 'aberto', busca: '' }), adm = u.papel === 'admin', q = f.busca.trim().toLowerCase();
   const base = orcs().filter(o => adm || o.vendedor_id === u.id), n = k => base.filter(o => o.situacao === k).length;
   const lista = base.filter(o => (f.sit === 'todos' || o.situacao === f.sit) && (!q || [o.numero, nomeCliOrc(o), cidadeCliOrc(o), o.cliente_doc, adm ? nomeVend(o.vendedor_id) : ''].join(' ').toLowerCase().includes(q)));
-  return `<h1>Orçamentos</h1><p class="sub">Monte o orçamento com cliques, gere o PDF para mandar ao cliente e, quando ele aprovar, feche o orçamento: ele vira o pedido e segue para o faturamento.</p>
+  return `<h1>Orçamentos</h1><p class="sub">Monte o orçamento com cliques, gere o PDF para mandar ao cliente e, quando ele aprovar, feche o orçamento. Depois de fechado ele não muda mais; se precisar corrigir, a administração reabre.</p>
   ${adm ? painelEmpresaOrc() : ''}
   <div class="bar"><button class="btn" data-act="oe-novo">Novo orçamento</button><span class="grow"></span>
     <input class="inp" style="width:min(18rem,100%)" type="search" id="orcBusca" placeholder="Buscar cliente, cidade ou número" value="${esc(f.busca)}" aria-label="Buscar orçamento"></div>
@@ -3449,13 +3458,14 @@ function painelEmpresaOrc() {
 
 /* ---------- editor ---------- */
 function vOrcEditor(u, d) {
-  const so = !podeOrc(d, u) || !!d.pedido_id, c = d.cliente, ped = d.pedido_id && state.pedidos.find(p => p.id === d.pedido_id);
+  const so = !podeOrc(d, u), fechado = !!d.id && fechadoOrc(d), c = d.cliente, ped = d.pedido_id && state.pedidos.find(p => p.id === d.pedido_id);
   const cc = (k, t, extra = '') => `<label class="field"><span>${t}</span><input data-oc="${k}" value="${esc(c[k])}" ${extra} ${so ? 'disabled' : ''}></label>`;
   const fechando = d.fechando && !so;
   return `<div class="bar" style="margin:0 0 6px">${d.wpp ? '<button class="linkbtn" data-act="wz-orc-voltar">← Voltar para a conversa do WhatsApp</button>' : '<button class="linkbtn" data-act="oe-voltar">← Voltar para os orçamentos</button>'}</div>
   <h1>${d.id ? `Orçamento nº ${esc(d.numero)}` : 'Novo orçamento'} ${d.id ? chipOrc(d.situacao) : ''}</h1>
   <p class="sub">${d.id ? `Feito em ${dataBR(diaDe(d.criado_em))} por ${esc(nomeVendOrc(d.vendedor_id))}.` : 'Escolha o cliente, os produtos e as condições. Depois salve e gere o PDF para o cliente.'}
-    ${d.pedido_id ? ` <b>Fechado${d.fechado_em ? ' em ' + dataBR(diaDe(d.fechado_em)) : ''}: virou o ${ped ? `<button class="linkbtn" data-act="abrir-pedido" data-id="${esc(ped.id)}">pedido nº ${esc(ped.numero)}</button>` : 'pedido'}, que segue para o faturamento.</b>` : ''}</p>
+    ${d.pedido_id ? ` <b>Fechado${d.fechado_em ? ' em ' + dataBR(diaDe(d.fechado_em)) : ''}: virou o ${ped ? `<button class="linkbtn" data-act="abrir-pedido" data-id="${esc(ped.id)}">pedido nº ${esc(ped.numero)}</button>` : 'pedido'}.</b>` : ''}${fechado && !d.pedido_id ? ' <b>Está fechado e não muda mais.</b>' + (u.papel === 'admin' ? ' Para corrigir, use "Reabrir orçamento".' : ' Para corrigir, peça à administração para reabrir.') : ''}</p>
+  ${d.id ? histOrc(d) : ''}
   <div class="panel"><h2>Cliente</h2>
     <div class="grid3">${cc('nome', 'Nome ou razão social *', 'maxlength="160"')}${cc('doc', 'CPF ou CNPJ', 'inputmode="numeric" maxlength="20"')}${cc('contato', 'Contato (comprador)', 'maxlength="120"')}
       ${cc('telefone', 'Telefone / WhatsApp', 'inputmode="tel"')}${cc('email', 'E-mail', 'type="email"')}${cc('cidade', 'Cidade/UF', 'placeholder="Ex.: Catanduva/SP"')}</div></div>
@@ -3480,19 +3490,22 @@ function vOrcEditor(u, d) {
     ${soDig(c.telefone).length >= 10 && d.id ? `<a class="btn ghost" href="https://wa.me/55${esc(soDig(c.telefone))}?text=${encodeURIComponent(`Olá${c.contato ? ', ' + c.contato : ''}! Segue o orçamento nº ${d.numero} da ${empresa().nome}, no valor de ${brl(totalOrc(d))}. Vou enviar o PDF aqui na conversa.`)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
     <span class="grow"></span>
     ${!so && d.id && d.situacao !== 'nao_concluido' && !fechando ? '<button class="btn ok" data-act="oe-fechar">Fechar orçamento</button>' : ''}
-    ${eu().papel === 'admin' && d.id && !d.pedido_id ? '<button class="btn danger" data-act="oe-apagar" data-confirm="Confirmar: apagar orçamento">Apagar</button>' : ''}</div>`;
+    ${u.papel === 'admin' && fechado && !d.pedido_id ? '<button class="btn" data-act="oe-reabrir" data-confirm="Confirmar: reabrir orçamento">Reabrir orçamento</button>' : ''}
+    ${eu().papel === 'admin' && d.id && !fechado ? '<button class="btn danger" data-act="oe-apagar" data-confirm="Confirmar: apagar orçamento">Apagar</button>' : ''}</div>`;
 }
 const textoPlano = d => d.dias.length ? planoBoleto(totalOrc(d), d.dias, hojeISO()).map(x => `${x.n}ª em ${x.dias} dias: ${brl(x.valor)}`).join(' · ') : '';
 function planoNaTela(d) { const n = $('#planoBoleto'); if (n && d.forma === 'boleto') n.textContent = textoPlano(d); }
+// total na condição do fechamento: PIX tem o desconto (menos no orçamento antigo que já estava em PIX sem ele); boleto não. A mesma conta do banco.
+const totalFecha = (d, forma) => totalOrc({ itens: d.itens, desconto_pct: forma === 'pix' && (d.forma !== 'pix' || descPctOrc(d)) ? PIX_DESC : 0 });
 function painelFechar(d) {
   const f = d.fecha || (d.fecha = { forma: d.forma === 'boleto' ? 'boleto' : 'pix', dias: d.dias.slice() });
   return `<div class="panel fechar-box" id="painelFechar"><h2>Fechar o orçamento nº ${esc(d.numero)}</h2>
-    <p class="note" style="margin:0 0 10px">O orçamento vira o pedido de <b>${brl(f.forma === 'pix' && d.forma === 'pix' ? totalOrc(d) : subtotalOrc(d))}</b>${f.forma === 'pix' && d.forma === 'pix' && descPctOrc(d) ? ` (com o desconto PIX de ${PIX_DESC}%)` : d.forma === 'pix' && descPctOrc(d) ? ' (no boleto não há o desconto do PIX)' : ''} para <b>${esc(d.cliente.nome || '')}</b>, com os preços combinados, e segue para o faturamento em Pedidos. Depois de fechado, o orçamento não muda mais.</p>
-    <div class="opts formas" role="radiogroup" aria-label="Pagamento do pedido">
-      <label class="opt${f.forma === 'pix' ? ' sel' : ''}"><input type="radio" name="fcforma" value="pix" data-act="fc-forma" ${f.forma === 'pix' ? 'checked' : ''}><span class="on"><b>PIX</b><small>Anexe o comprovante depois, no pedido.</small></span></label>
-      <label class="opt${f.forma === 'boleto' ? ' sel' : ''}"><input type="radio" name="fcforma" value="boleto" data-act="fc-forma" ${f.forma === 'boleto' ? 'checked' : ''}><span class="on"><b>Boleto parcelado</b><small>Precisa da aprovação do financeiro.</small></span></label></div>
+    <p class="note" style="margin:0 0 10px">Confirme a forma de pagamento combinada com <b>${esc(d.cliente.nome || '')}</b>. O orçamento fecha em <b id="fcTotal">${brl(totalFecha(d, f.forma))}</b>, e o PDF passa a mostrar esta condição. Depois de fechado ele não muda mais: só a administração pode reabrir.</p>
+    <div class="opts formas" role="radiogroup" aria-label="Pagamento do fechamento">
+      <label class="opt${f.forma === 'pix' ? ' sel' : ''}"><input type="radio" name="fcforma" value="pix" data-act="fc-forma" ${f.forma === 'pix' ? 'checked' : ''}><span class="on"><b>PIX</b><small>${d.forma === 'pix' && !descPctOrc(d) ? 'Sem o desconto, como está no orçamento.' : `Com ${PIX_DESC}% de desconto.`}</small></span></label>
+      <label class="opt${f.forma === 'boleto' ? ' sel' : ''}"><input type="radio" name="fcforma" value="boleto" data-act="fc-forma" ${f.forma === 'boleto' ? 'checked' : ''}><span class="on"><b>Boleto parcelado</b><small>Sem o desconto do PIX.</small></span></label></div>
     ${f.forma === 'boleto' ? `<div class="dias" role="group" aria-label="Dias das parcelas" style="margin-top:10px">${BOLETO_DIAS.map(x => `<label class="dia${f.dias.includes(x) ? ' on' : ''}"><input type="checkbox" data-act="fc-dia" data-d="${x}" ${f.dias.includes(x) ? 'checked' : ''}>${x}</label>`).join('')}</div>` : ''}
-    <div class="bar" style="margin:12px 0 0"><button class="btn ok" data-act="oe-fechar-ok">Fechar e enviar para o faturamento</button><button class="btn ghost" data-act="oe-fechar-nao">Cancelar</button></div></div>`;
+    <div class="bar" style="margin:12px 0 0"><button class="btn ok" data-act="oe-fechar-ok">Confirmar fechamento</button><button class="btn ghost" data-act="oe-fechar-nao">Cancelar</button></div></div>`;
 }
 
 /* ---------- PDF ---------- */
@@ -3626,8 +3639,13 @@ Object.assign(acts, {
     ui.ocupado = true;
     try { const o = await salvarOrcEd(true); if (!o) return;
       const r = await API.fecharOrcamento(o.id, { forma_pagamento: f.forma, boleto_dias: f.forma === 'boleto' ? f.dias : [] });
-      const n = orcDe(o.id); ui.orcEd = n ? edDeOrc(n) : null; renderApp(); scrollTo(0, 0); toast(`Orçamento fechado: virou o pedido nº ${r.numero}, que segue para o faturamento.${f.forma === 'boleto' ? ' O boleto vai para a aprovação do financeiro.' : ' Anexe o comprovante do PIX no pedido.'}`); }
+      const n = orcDe(o.id); ui.orcEd = n ? edDeOrc(n) : null; renderApp(); scrollTo(0, 0); toast(`Orçamento nº ${r.numero} fechado em ${brl(Number(r.total))}.`); }
     catch (err) { ui.orcEd.erro = msgErro(err); renderApp(); } finally { ui.ocupado = false; }
+  },
+  'oe-reabrir': async () => {
+    const d = ui.orcEd; if (ui.ocupado || eu().papel !== 'admin') return; ui.ocupado = true;
+    try { await API.reabrirOrcamento(d.id); const n = orcDe(d.id); ui.orcEd = n ? edDeOrc(n) : null; renderApp(); scrollTo(0, 0); toast(`Orçamento nº ${d.numero} reaberto. Corrija, salve e feche de novo.`); }
+    catch (err) { toast(msgErro(err)); } finally { ui.ocupado = false; }
   },
   'oe-apagar': async () => { if (eu().papel !== 'admin') return; try { await API.apagarOrcamento(ui.orcEd.id); ui.orcEd = null; renderApp(); toast('Orçamento apagado.'); } catch (err) { toast(msgErro(err)); } }
 });
@@ -4501,7 +4519,9 @@ async function carregarOrcs() {
   try {
     const [orc, itens] = await Promise.all([selTudo('orcamentos', 'select=*&order=criado_em.desc,id.asc'), selTudo('orcamento_itens', 'select=*&order=orcamento_id.asc,ordem.asc')]);
     const de = {}; itens.forEach(i => (de[i.orcamento_id] = de[i.orcamento_id] || []).push({ ...i, quantidade: Number(i.quantidade), preco_unit: Number(i.preco_unit) }));
-    state.crm.orcamentos = orc.map(o => ({ ...o, itens: de[o.id] || [] }));
+    const hist = orc.length ? await selTudo('orcamento_historico', 'select=*&order=em.asc,id.asc').catch(e => { if (e.rede) throw e; return []; }) : [];      // quem fechou e reabriu (atualização 26)
+    const hs = {}; hist.forEach(h => (hs[h.orcamento_id] = hs[h.orcamento_id] || []).push({ ...h, total: Number(h.total) }));
+    state.crm.orcamentos = orc.map(o => ({ ...o, itens: de[o.id] || [], historico: hs[o.id] || [] }));
   } catch (e) {
     if (e.rede) throw e;
     state.crm.orcIndisponivel = /PGRST205|42P01|does not exist|schema cache/i.test((e.code || '') + ' ' + e.message);
@@ -4806,7 +4826,8 @@ const NUCLEO = {
     const { regiao_id, ...d } = d0, r = await SB.rpc('salvar_orcamento', { p: d });
     if (regiao_id !== undefined) await SB.upd('orcamentos', { id: r.id }, { regiao_id }).catch(() => {});      // sem a atualização 14 no banco, só não guarda a região
     await carregarCRM(); return r; },
-  async fecharOrcamento(id, p) { const r = await SB.rpc('fechar_orcamento', { p_id: id, p }); await carregarPedidos(); return r; },
+  async fecharOrcamento(id, p) { const r = await SB.rpc('fechar_orcamento', { p_id: id, p }); await carregarCRM(); return r; },      // só marca como fechado: não cria pedido
+  async reabrirOrcamento(id) { const r = await SB.rpc('reabrir_orcamento', { p_id: id }); await carregarCRM(); return r; },
   async apagarOrcamento(id) { await SB.del('orcamentos', { id }); await carregarCRM(); },
   async definirSenha(id, senha) { await SB.rpc('definir_senha', { p_usuario: id, p_senha: senha }); },
   // usuário da equipe (não loja): criar ou editar, com os produtos e valores do representante

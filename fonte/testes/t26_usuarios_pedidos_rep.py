@@ -74,7 +74,7 @@ try:
     e2 = falha(rita, f"""select salvar_orcamento('{json.dumps({"cliente_nome": "Teste", "itens": [{"produto_id": DIR, "descricao": "Dirce", "quantidade": 1, "preco_unit": 9000}]})}'::jsonb)""")
     e3 = falha(rita, f"""select salvar_orcamento('{json.dumps({"cliente_nome": "Teste", "itens": [{"descricao": "Item livre", "quantidade": 1, "preco_unit": 9000}]})}'::jsonb)""")
     ok('abaixo' in e1 and 'não está entre' in e2 and 'não está entre' in e3, 'servidor recusa valor abaixo, produto não liberado e item avulso')
-    pg.click('[data-act=oe-fechar]'); W(); pg.click('[data-act=oe-fechar-ok]'); parado(pg, 1200)
+    pg.click('[data-act=oe-fechar]'); W(); pg.click('[data-act=oe-fechar-ok]'); parado(pg, 1200); pedido_do_orcamento(orc)
     ped = banco(f"select pedido_id from orcamentos where id = '{orc}'"); num = banco(f"select numero from pedidos where id = '{ped}'")
     ok(banco(f"select preco_unit from itens_pedido where pedido_id = '{ped}'") == '1750.00', f'fechou: pedido nº {num} com o valor combinado')
     sair(pg)

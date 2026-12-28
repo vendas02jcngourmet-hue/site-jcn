@@ -157,7 +157,9 @@ async function carregarOrcs() {
   try {
     const [orc, itens] = await Promise.all([selTudo('orcamentos', 'select=*&order=criado_em.desc,id.asc'), selTudo('orcamento_itens', 'select=*&order=orcamento_id.asc,ordem.asc')]);
     const de = {}; itens.forEach(i => (de[i.orcamento_id] = de[i.orcamento_id] || []).push({ ...i, quantidade: Number(i.quantidade), preco_unit: Number(i.preco_unit) }));
-    state.crm.orcamentos = orc.map(o => ({ ...o, itens: de[o.id] || [] }));
+    const hist = orc.length ? await selTudo('orcamento_historico', 'select=*&order=em.asc,id.asc').catch(e => { if (e.rede) throw e; return []; }) : [];      // quem fechou e reabriu (atualização 26)
+    const hs = {}; hist.forEach(h => (hs[h.orcamento_id] = hs[h.orcamento_id] || []).push({ ...h, total: Number(h.total) }));
+    state.crm.orcamentos = orc.map(o => ({ ...o, itens: de[o.id] || [], historico: hs[o.id] || [] }));
   } catch (e) {
     if (e.rede) throw e;
     state.crm.orcIndisponivel = /PGRST205|42P01|does not exist|schema cache/i.test((e.code || '') + ' ' + e.message);
@@ -462,7 +464,8 @@ const NUCLEO = {
     const { regiao_id, ...d } = d0, r = await SB.rpc('salvar_orcamento', { p: d });
     if (regiao_id !== undefined) await SB.upd('orcamentos', { id: r.id }, { regiao_id }).catch(() => {});      // sem a atualização 14 no banco, só não guarda a região
     await carregarCRM(); return r; },
-  async fecharOrcamento(id, p) { const r = await SB.rpc('fechar_orcamento', { p_id: id, p }); await carregarPedidos(); return r; },
+  async fecharOrcamento(id, p) { const r = await SB.rpc('fechar_orcamento', { p_id: id, p }); await carregarCRM(); return r; },      // só marca como fechado: não cria pedido
+  async reabrirOrcamento(id) { const r = await SB.rpc('reabrir_orcamento', { p_id: id }); await carregarCRM(); return r; },
   async apagarOrcamento(id) { await SB.del('orcamentos', { id }); await carregarCRM(); },
   async definirSenha(id, senha) { await SB.rpc('definir_senha', { p_usuario: id, p_senha: senha }); },
   // usuário da equipe (não loja): criar ou editar, com os produtos e valores do representante

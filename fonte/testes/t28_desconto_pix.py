@@ -85,10 +85,11 @@ try:
     ok(gr() == f'pix|0.00|0.00|{sub:.2f}|{sub:.2f}', 'antigo salvo sem trocar a condição: total igual ' + gr())
     pg.click('[data-act=oe-pix-desc]'); W(); ok(lido() == (sub, d, tot), 'aplicar o desconto no antigo: 5%')
     pg.click('[data-act=oe-salvar]'); parado(pg, 900)
-    # fechar com PIX: o pedido leva o desconto
+    # fechar com PIX: fica o desconto no orçamento (e no pedido, quando houver)
     pg.click('[data-act=oe-fechar]'); W()
-    ok(brl(tot) in pg.inner_text('#painelFechar'), 'fechar: valor do pedido com desconto')
+    ok(brl(tot) in pg.inner_text('#painelFechar'), 'fechar: valor com desconto')
     pg.click('[data-act=oe-fechar-ok]'); parado(pg, 1200)
+    ok(gr() == f'pix|5.00|{d:.2f}|{sub:.2f}|{tot:.2f}' and banco('select count(*) from pedidos') == '0', 'fechado com o desconto e sem pedido'); pedido_do_orcamento(oid); pg.reload(); W(1500)
     ok(banco("select p.desconto_pct from pedidos p join orcamentos o on o.pedido_id = p.id where o.id = '" + oid + "'") == '5.00', 'pedido com o desconto PIX')
     ir(pg, 'pedidos'); W(); ok(brl(tot) in pg.inner_text('.main'), 'lista de pedidos com o total com desconto')
     # segurança: vendedor não põe desconto no pedido por fora
