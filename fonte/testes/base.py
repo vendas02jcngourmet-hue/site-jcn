@@ -55,6 +55,8 @@ def fechar_orc(pg, cliente, cidade='', forma='pix', dias=(), comprovante=None):
     """o que antes era "Lançar pedido": monta o orçamento (com os itens já escolhidos no catálogo) e fecha; o pedido vai para o faturamento"""
     ir(pg, 'orcamentos'); pg.fill('[data-oc=nome]', cliente)
     if cidade: pg.fill('[data-oc=cidade]', cidade)
+    if pg.locator('#painelTabela [data-act=orc-reg]').count() and not pg.locator('#painelTabela [data-act=orc-reg].on').count():      # a Tabela de Preço é obrigatória: usa a de menor acréscimo ou desconto
+        pg.click(f'''#painelTabela [data-act=orc-reg][data-id="{banco('select id from regioes_preco order by abs(percentual), ordem limit 1')}"]'''); pg.wait_for_timeout(250)
     pg.click('[data-act=oe-salvar]'); parado(pg, 900); pg.click('[data-act=oe-fechar]'); pg.wait_for_timeout(250)
     if forma == 'boleto':
         pg.check('input[name=fcforma][value=boleto]'); pg.wait_for_timeout(200)
