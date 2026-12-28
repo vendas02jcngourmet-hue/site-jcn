@@ -23,7 +23,13 @@ try:
     ok('registrada' in toast(pg) and banco("select loja || '|' || telefone || '|' || situacao from prospects") == 'Casa das Panelas|17991112222|interessado', 'ligação gravada e loja entrou na base como "Interessado"')
     ok(pg.input_value('#lg-telefone') == '', 'o formulário limpa para a próxima ligação')
     registrar(pg, '17 3522-1000', 'Empório Rio Preto', 'Ana', 'São José do Rio Preto', 'SP', 'retornar', 'Ligar de novo amanhã depois das 14h.', amanha)
+    ok('opcional' in pg.inner_text('#lgRetRot'), 'sem resultado marcado, o retorno aparece como opcional')
     registrar(pg, '(16) 98888-7777', 'Restaurante Sabor', '', 'Ribeirão Preto', 'SP', 'nao_atendeu', 'Ninguém atendeu.')
+    ok('Não atendeu: informe o dia' in pg.inner_text('#lgErro') and banco("select count(*) from prospects") == '2', '"Não atendeu" sem data não salva: ' + pg.inner_text('#lgErro'))
+    pg.check('input[name=lgres][value=interessado]'); a = pg.inner_text('#lgRetRot'); pg.check('input[name=lgres][value=nao_atendeu]'); ok('opcional' in a and pg.inner_text('#lgRetRot') == 'Retornar em *', 'o campo muda para obrigatório ao marcar "Não atendeu"')
+    pg.fill('#lg-retornar_em', amanha); pg.click('[data-act=lig-salvar]'); W(); ok('hora do retorno' in pg.inner_text('#lgErro'), 'com o dia e sem a hora também não salva'); pg.screenshot(path=R + '/testes/shots/t11_nao_atendeu.png')
+    pg.fill('#lg-retornar_hora', '09:30'); pg.click('[data-act=lig-salvar]'); parado(pg, 900)
+    ok(banco("select situacao || '|' || proximo_contato || '|' || proximo_hora from prospects where telefone = '16988887777'") == f'nao_atendeu|{amanha}|09:30:00', 'com dia e hora salva, e a loja fica com o retorno marcado')
     # mesma loja de novo pelo telefone
     pg.fill('#lg-telefone', '17991112222'); W(900); ok('já está na base' in pg.inner_text('.aviso-lig') and 'Casa das Panelas' in pg.inner_text('.aviso-lig'), 'telefone já cadastrado: o site avisa e mostra a última ligação')
     pg.click('[data-act=lig-usar]'); W(); ok(pg.input_value('#lg-loja') == 'Casa das Panelas' and pg.input_value('#lg-cidade') == 'Catanduva', 'preenche com os dados da loja')
@@ -76,6 +82,8 @@ try:
     ok(http('rest/v1/prospects?select=*')[0] in (401, 403) and http('rest/v1/ligacoes?select=*')[0] in (401, 403), 'visitante não lê a base nem as ligações')
     rep = tok('paulo@jcn.test', 'Paulo#2026'); ok(http('rest/v1/prospects?select=*', rep)[1] == [] and http('rest/v1/rpc/registrar_ligacao', rep, {'p': {'telefone': '17999990000', 'loja': 'X', 'cidade': 'Y', 'uf': 'SP', 'resultado': 'interessado', 'tratativa': 'x'}}, 'POST')[0] == 403, 'representante não lê nem registra')
     bru = tok('bruno@jcn.test', 'Bruno#2026'); mar_id = banco("select id from perfis where email='marina@jcn.test'")
+    corpo = {'telefone': '17999990000', 'loja': 'Loja X', 'cidade': 'Catanduva', 'uf': 'SP', 'resultado': 'nao_atendeu', 'tratativa': 'x'}
+    st, j = http('rest/v1/rpc/registrar_ligacao', bru, {'p': corpo}, 'POST'); ok(st == 400 and 'Não atendeu' in j['message'] and banco("select count(*) from prospects where telefone = '17999990000'") == '0', 'o banco também recusa "Não atendeu" sem data (página antiga aberta), sem criar a loja')
     st, j = http('rest/v1/ligacoes', bru, [{'prospect_id': banco("select id from prospects limit 1"), 'vendedor_id': mar_id, 'resultado': 'cliente', 'tratativa': 'forjada', 'feita_em': '2020-01-01T00:00:00Z'}], 'POST')
     ok(st != 201 or (j[0]['vendedor_id'] != mar_id), 'vendedor não registra ligação em nome de outro')
     ok(http('rest/v1/ligacoes?id=eq.' + banco("select id from ligacoes limit 1"), bru, metodo='DELETE')[1] == [] and http('rest/v1/prospects?id=eq.' + banco("select id from prospects limit 1"), bru, metodo='DELETE')[1] == [], 'vendedor não apaga')
