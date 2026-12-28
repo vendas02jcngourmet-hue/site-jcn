@@ -293,7 +293,7 @@ function wzPainelHtml(u) {
       <button class="btn ghost sm" data-act="wz-salvar-contato">Salvar cadastro</button></div>
     <h3>Possível cliente</h3>
     ${pr ? `<div class="wz-pr"><b>${esc(pr.loja)}</b><span class="note">${esc(pr.cidade)}/${esc(pr.uf)} · ${esc(telFmt(pr.telefone))}${pr.comprador ? ' · ' + esc(pr.comprador) : ''}</span>${chipRes(pr.situacao)}
-        <div class="bar"><button class="linkbtn" data-act="abrir-prospect" data-id="${esc(pr.id)}">Ver ficha</button><button class="linkbtn" data-act="wz-desvincular">Desvincular</button></div></div>`
+        <div class="bar">${prospectDe(pr.id) ? `<button class="linkbtn" data-act="abrir-prospect" data-id="${esc(pr.id)}">Ver ficha</button>` : ''}<button class="linkbtn" data-act="wz-desvincular">Desvincular</button></div></div>`
       : `${cand.length ? cand.map(x => `<p class="note">Telefone já cadastrado: <b>${esc(x.loja)}</b> (${esc(x.cidade)}/${esc(x.uf)}) <button class="linkbtn" data-act="wz-vincular" data-id="${esc(x.id)}">Vincular</button></p>`).join('')
         : '<p class="note">Este telefone não está nos Possíveis clientes.</p>'}
         <div class="bar"><button class="btn ghost sm" data-act="wz-cadastrar">Cadastrar como possível cliente</button><button class="btn ghost sm" data-act="wz-buscar-pr">Vincular a um cadastro</button></div>`}
