@@ -35,6 +35,18 @@ function retornosPendentes(u, soMeus) {
     .filter(p => !soMeus || p.vendedora_id === u.id || (ligDe(p.id)[0] || {}).vendedor_id === u.id)
     .sort((a, b) => (a.proximo_contato + (a.proximo_hora || '99')) < (b.proximo_contato + (b.proximo_hora || '99')) ? -1 : 1);
 }
+// bolinha vermelha do menu Ligações: o mesmo número da lista "Retornos para hoje e atrasados"
+function seloLig(u) {
+  const n = u && ['admin', 'vendedor'].includes(u.papel) ? retornosPendentes(u, u.papel !== 'admin').length : 0;
+  return n ? `<span class="badge verm" aria-label="${n} ${n === 1 ? 'retorno pendente' : 'retornos pendentes'}">${n}</span>` : '';
+}
+function atualizarSeloLig() {                                          // troca só a bolinha, sem mexer na tela de quem está digitando
+  const b = $('.side [data-view=ligacoes]'); if (!b) return;
+  const s = $('.badge', b); if (s) s.remove();
+  b.insertAdjacentHTML('beforeend', seloLig(eu()));
+}
+// o menu Ligações abre direto na lista quando há retorno pendente
+function irRetornos() { const l = $('#retornosLig'); if (l && l.dataset.n !== '0') l.scrollIntoView(); }
 const linhaLig = (l, mostraVend) => { const p = prospectDe(l.prospect_id) || {}; return `<tr><td>${dataBR(diaDe(l.feita_em))}<div class="note">${horaDe(l.feita_em)}</div></td>
   <td><button class="linkbtn" data-act="abrir-prospect" data-id="${esc(l.prospect_id)}"><b>${esc(p.loja || '—')}</b></button><div class="note">${esc(p.comprador || '')}${p.comprador ? ' · ' : ''}${esc(telFmt(p.telefone || ''))}</div></td>
   <td>${esc(p.cidade || '')}${p.uf ? '/' + esc(p.uf) : ''}</td>${mostraVend ? `<td>${esc(nomeVend(l.vendedor_id))}</td>` : ''}
@@ -64,7 +76,7 @@ function vLigacoes(u) {
       : `<div class="bar" style="margin:12px 0 0"><button class="btn ghost sm" data-act="lig-orc">+ Adicionar orçamento</button><span class="note">Monte o orçamento com os itens que a loja pediu.</span></div>`}
     <p class="err" role="alert" id="lgErro" ${ui.ligErro ? '' : 'hidden'}>${esc(ui.ligErro || '')}</p>
     <div class="bar" style="margin:12px 0 0"><button class="btn" data-act="lig-salvar">${d.orc ? 'Salvar ligação e orçamento' : 'Salvar ligação'}</button><button class="btn ghost" data-act="lig-limpar">Limpar</button></div></div>
-  <div class="panel"><div class="galtop" style="margin:0 0 10px"><h2 style="margin:0">Retornos para hoje e atrasados (${ret.length})</h2>
+  <div class="panel" id="retornosLig" data-n="${ret.length}"><div class="galtop" style="margin:0 0 10px"><h2 style="margin:0">Retornos para hoje e atrasados (${ret.length})</h2>
     </div>
     ${ret.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Retornar</th><th>Loja</th><th>Cidade</th><th>Situação</th>${adm ? '<th>Vendedora</th>' : ''}<th>Última tratativa</th></tr></thead><tbody>
       ${ret.map(p => `<tr><td>${p.proximo_contato < hoje ? `<span class="chip bad">${dataBR(p.proximo_contato)}</span>` : '<span class="chip info">Hoje</span>'}${p.proximo_hora ? `<div class="note"><b>às ${p.proximo_hora.slice(0, 5)}</b></div>` : ''}</td>
