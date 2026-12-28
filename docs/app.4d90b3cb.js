@@ -2082,6 +2082,8 @@ const RESULTADOS = {
   sem_interesse: ['Sem interesse', 'bad'], cliente: ['Virou cliente', 'ok'], numero_errado: ['Número errado', 'bad']
 };
 const SITUACOES = { novo: ['Novo', ''], ...RESULTADOS };
+const pedeRetorno = r => r === 'retornar' || r === 'nao_atendeu';      // nestes resultados a data do retorno é obrigatória (o banco também confere no "Não atendeu")
+const rotRetorno = r => pedeRetorno(r) ? 'Retornar em *' : 'Retornar em (opcional)';
 const podeCRM = u => u && (u.papel === 'admin' || u.papel === 'vendedor');
 const telFmt = t => { const d = soDig(t); return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : d; };
 const diaDe = iso => dataLocal(iso);
@@ -2130,7 +2132,7 @@ function vLigacoes(u) {
     <div class="grid-lig">${campo('cidade', 'Cidade')}<label class="field"><span>UF</span><select id="lg-uf" data-lg="uf">${UFS.map(x => `<option ${x === d.uf ? 'selected' : ''}>${x}</option>`).join('')}</select></label>${campo('email', 'E-mail (opcional)', 'type="email"')}</div>
     <fieldset class="res"><legend>Resultado da ligação</legend>${Object.entries(RESULTADOS).map(([k, [t]]) => `<label class="opt-res"><input type="radio" name="lgres" value="${k}" data-lg="resultado" ${d.resultado === k ? 'checked' : ''}> ${t}</label>`).join('')}</fieldset>
     <label class="field"><span>Tratativa: o que foi conversado</span><textarea id="lg-tratativa" data-lg="tratativa" rows="3" placeholder="Ex.: falou com o João, pediu tabela de fogões industriais, vai ver com o sócio.">${esc(d.tratativa)}</textarea></label>
-    <div class="grid-ret" style="margin-top:10px"><label class="field"><span>Retornar em (opcional)</span><input id="lg-retornar_em" type="date" data-lg="retornar_em" value="${esc(d.retornar_em)}" min="${hoje}"></label>
+    <div class="grid-ret" style="margin-top:10px"><label class="field"><span id="lgRetRot">${rotRetorno(d.resultado)}</span><input id="lg-retornar_em" type="date" data-lg="retornar_em" value="${esc(d.retornar_em)}" min="${hoje}"></label>
       <label class="field"><span>Às (hora que o cliente pediu)${d.retornar_em ? ' *' : ''}</span><input id="lg-retornar_hora" type="time" data-lg="retornar_hora" value="${esc(d.retornar_hora)}"></label>
       <p class="note" style="align-self:end;margin:0 0 8px">🔔 No dia marcado, a loja aparece aqui embaixo, em "Retornos para hoje e atrasados".</p></div>
     ${crm().orcIndisponivel ? avisoOrc() : d.orc ? `<div class="orc-box" id="orcLig"><div class="galtop" style="margin:0 0 10px"><h3 style="margin:0">Orçamento desta ligação</h3><button class="linkbtn" data-act="lig-orc-tirar">Tirar o orçamento</button></div>${orcEditor(d.orc, 'lig', false)}</div>`
@@ -2295,7 +2297,7 @@ Object.assign(acts, {
     if (d.retornar_hora && !d.retornar_em) return erro('Informe também o dia do retorno.');
     if (d.retornar_em && !d.retornar_hora) return erro('Informe a hora do retorno (a hora que o cliente pediu para ligar).');
     if (d.retornar_em && new Date(`${d.retornar_em}T${d.retornar_hora}:00`) < Date.now()) return erro('A data e a hora do retorno já passaram.');
-    if (d.resultado === 'retornar' && !d.retornar_em) return erro('Informe quando retornar.');
+    if (pedeRetorno(d.resultado) && !d.retornar_em) return erro(d.resultado === 'nao_atendeu' ? 'Não atendeu: informe o dia e a hora para ligar de novo.' : 'Informe quando retornar.');
     if (d.orc) { const m = problemaOrc(d.orc); if (m) { if (/motivo/.test(m)) d.orc.aba = 'motivo'; return erro('Orçamento: ' + m); } }
     ui.ocupado = true; const bt = $('[data-act=lig-salvar]'); if (bt) { bt.disabled = true; bt.textContent = 'Salvando…'; }
     try {
@@ -2342,7 +2344,7 @@ document.addEventListener('input', ev => {
   if (t.dataset && t.dataset.pd && ui.drawer && ui.drawer.draft) ui.drawer.draft[t.dataset.pd] = t.value;
   if (t.id === 'pcBusca') { ui.pcF.busca = t.value; clearTimeout(tPc); tPc = setTimeout(() => { renderApp(); const i = $('#pcBusca'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 300); }
 });
-document.addEventListener('change', ev => { const t = ev.target; if (t.dataset && t.dataset.lg && ui.lig) { ui.lig[t.dataset.lg] = t.value; if (t.dataset.lg === 'uf' && ui.lig.orc && regioes().length) regiaoNaTela(ui.lig.orc, 'lig'); } if (t.dataset && t.dataset.pd && ui.drawer && ui.drawer.draft) ui.drawer.draft[t.dataset.pd] = t.value; });
+document.addEventListener('change', ev => { const t = ev.target; if (t.dataset && t.dataset.lg && ui.lig) { ui.lig[t.dataset.lg] = t.value; if (t.dataset.lg === 'resultado' && $('#lgRetRot')) $('#lgRetRot').textContent = rotRetorno(t.value); if (t.dataset.lg === 'uf' && ui.lig.orc && regioes().length) regiaoNaTela(ui.lig.orc, 'lig'); } if (t.dataset && t.dataset.pd && ui.drawer && ui.drawer.draft) ui.drawer.draft[t.dataset.pd] = t.value; });
 
 /* ---------- Ficha do candidato ("Trabalhe conosco" e a ficha do RH) ----------
    Uma definição só para o formulário da página inicial (em etapas) e para a ficha que o RH abre e completa.

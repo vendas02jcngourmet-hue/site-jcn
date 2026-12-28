@@ -17,7 +17,7 @@ for l, t, c, u in LOJAS:
     banco(f"set request.jwt.claim.sub = '{M_}'; insert into ligacoes (prospect_id, vendedor_id, resultado, tratativa, retornar_em, retornar_hora) select id, '{M_}', 'retornar', 'Conversa com {l}.', '{hoje}', '23:50' from prospects where telefone = '{t}'")
 foto = lambda: banco("select md5(string_agg(to_jsonb(p)::text, ',' order by id)) from (select id, loja, telefone, comprador, cidade, uf, email, observacoes, situacao, proximo_contato, proximo_hora, ultima_ligacao, criado_por, criado_em, atualizado_em from prospects) p") + banco("select md5(string_agg(to_jsonb(l)::text, ',' order by id)) from ligacoes l")
 antes = foto()
-for _ in range(2): subprocess.run(PSQL + ['-1', '-f', R + '/sql/atualizacao-23.sql'], check=True, capture_output=True)
+for a in ('23', '23', '25'): subprocess.run(PSQL + ['-1', '-f', R + f'/sql/atualizacao-{a}.sql'], check=True, capture_output=True)
 ok(foto() == antes, 'a separação não muda nenhum dado das lojas nem das ligações (rodada duas vezes)')
 dona = lambda t: banco(f"select coalesce(v.nome, '-') from prospects p left join perfis v on v.id = p.vendedora_id where p.telefone = '{t}'")
 d = {l: dona(t) for l, t, _, _ in LOJAS}
@@ -59,8 +59,8 @@ try:
     ok(banco("select v.nome || '|' || (select nome from perfis where id = l.vendedor_id) from ligacoes l join prospects p on p.id = l.prospect_id join perfis v on v.id = p.vendedora_id where p.telefone = '31988880009'") == 'CIDINHA|MARIANA GARCIA', 'loja da Cidinha, ligação registrada pela Mariana')
     pg.click('[data-act=abrir-prospect] >> text=MERCADO NOVO BH'); W(); t = pg.inner_text('.drawer'); ok('região de CIDINHA' in t and 'Quer tabela' in t and pg.locator('.drawer [data-act=prospect-salvar]').count() == 0, 'ela abre só o que registrou, sem a ficha'); pg.click('.drawer .x'); W()
     # loja que já existe na região da Elaine: não muda o cadastro nem apaga o retorno marcado
-    registrar(pg, '(41) 3333-0001', 'Nome Trocado', 'Salvador', 'BA', 'nao_atendeu', 'Ninguém atendeu.')
-    ok(banco("select loja || '|' || uf || '|' || situacao || '|' || proximo_contato || '|' || proximo_hora from prospects where telefone = '4133330001'") == f'LOJA CURITIBA|PR|nao_atendeu|{hoje}|23:50:00', 'ligação em loja da Elaine: cadastro e retorno dela continuam')
+    registrar(pg, '(41) 3333-0001', 'Nome Trocado', 'Salvador', 'BA', 'interessado', 'Vai pensar.')
+    ok(banco("select loja || '|' || uf || '|' || situacao || '|' || proximo_contato || '|' || proximo_hora from prospects where telefone = '4133330001'") == f'LOJA CURITIBA|PR|interessado|{hoje}|23:50:00', 'ligação em loja da Elaine: cadastro e retorno dela continuam')
     # orçamento junto da ligação de outra região
     st, j = http('rest/v1/rpc/registrar_ligacao', T['mariana'], {'p': {'telefone': '11988880001', 'loja': 'PADARIA SP', 'cidade': 'SÃO PAULO', 'uf': 'SP', 'resultado': 'interessado', 'tratativa': 'Pediu orçamento.'}}, 'POST')
     st2, o = http('rest/v1/rpc/salvar_orcamento', T['mariana'], {'p': {'prospect_id': j['prospect_id'], 'ligacao_id': j['ligacao_id'], 'itens': [{'descricao': 'Fogão', 'quantidade': 1, 'preco_unit': 100}]}}, 'POST')
