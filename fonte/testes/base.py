@@ -51,8 +51,14 @@ def parado(pg, ms=450):
 NAO_RESTO = """(() => { const e = document.querySelector('.tc-etapa:not([hidden])'); e.querySelectorAll('.fc-sn').forEach(g => { if (!g.closest('[hidden]') && !g.querySelector('input:checked')) { const r = g.querySelector('input[value=nao]'); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); } }); })()"""
 def nao_no_resto(pg): pg.evaluate(NAO_RESTO); pg.wait_for_timeout(100)
 
+def pedido_do_orcamento(oid):
+    """fechar o orçamento não gera mais pedido (atualização 26). Para testar Pedidos e Financeiro, faz o pedido pela função antiga (atualização 15), só no banco de teste"""
+    s = open(R + '/sql/atualizacao-15.sql', encoding='utf-8').read(); i = s.index('create or replace function fechar_orcamento'); f = s[i:s.index('end $$;', i) + 7].replace('fechar_orcamento', 'teste_pedido_do_orcamento', 1)
+    banco(f); quem, forma, dias = banco(f"select vendedor_id || '|' || forma_pagamento || '|' || coalesce(to_json(boleto_dias)::text, '[]') from orcamentos where id = '{oid}'").split('|')
+    p = json.dumps({'forma_pagamento': forma, 'boleto_dias': json.loads(dias)})
+    banco(f"set role authenticated; select set_config('request.jwt.claim.sub', '{quem}', false); select teste_pedido_do_orcamento('{oid}', '{p}')")
 def fechar_orc(pg, cliente, cidade='', forma='pix', dias=(), comprovante=None):
-    """o que antes era "Lançar pedido": monta o orçamento (com os itens já escolhidos no catálogo) e fecha; o pedido vai para o faturamento"""
+    """monta o orçamento (com os itens já escolhidos no catálogo) e fecha; o pedido, que o site não cria mais no fechamento, entra pelo banco de teste"""
     ir(pg, 'orcamentos'); pg.fill('[data-oc=nome]', cliente)
     if cidade: pg.fill('[data-oc=cidade]', cidade)
     if pg.locator('#painelTabela [data-act=orc-reg]').count() and not pg.locator('#painelTabela [data-act=orc-reg].on').count():      # a Tabela de Preço é obrigatória: usa a de menor acréscimo ou desconto
@@ -62,7 +68,7 @@ def fechar_orc(pg, cliente, cidade='', forma='pix', dias=(), comprovante=None):
         pg.check('input[name=fcforma][value=boleto]'); pg.wait_for_timeout(200)
         for d in dias: pg.check(f'[data-act=fc-dia][data-d="{d}"]'); pg.wait_for_timeout(150)
     pg.click('[data-act=oe-fechar-ok]'); parado(pg, 1200)
-    msg = toast(pg); ir(pg, 'pedidos')
+    msg = toast(pg); pedido_do_orcamento(banco('select id from orcamentos order by fechado_em desc nulls last limit 1')); pg.reload(); pg.wait_for_selector('.side nav', timeout=8000); pg.wait_for_timeout(600); ir(pg, 'pedidos')
     if comprovante:
         pg.click(f'tr:has-text("{cliente}") [data-act=abrir-pedido]'); pg.wait_for_timeout(300); pg.set_input_files('[data-file=comp-pedido]', comprovante); parado(pg, 900); pg.click('.drawer .x'); pg.wait_for_timeout(200)
     return msg

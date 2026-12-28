@@ -1,4 +1,4 @@
-# Orçamentos no lugar de "Lançar pedido": cliente, produtos por cliques, condições, PDF, fechar (vira pedido) e permissões
+# Orçamentos no lugar de "Lançar pedido": cliente, produtos por cliques, condições, PDF, fechar (sem gerar pedido) e permissões
 import sys, subprocess, urllib.error; sys.path.insert(0, '/home/claude/real/testes')
 from base import *
 srv = subir()
@@ -44,15 +44,13 @@ try:
     txt = subprocess.run(['pdftotext', '-layout', caminho, '-'], capture_output=True, text=True).stdout
     ok(all(x in txt for x in ['ORÇAMENTO', 'Restaurante Sabor da Terra Ltda', 'Marina Tavares', '(17) 99888-7777', 'FF996', 'FF163TV', 'Zilda', 'Boleto parcelado em 2x', '15 dias úteis', 'CIF', 'Instalação não inclusa', 'vendas@jcngourmet.com.br']) and brl(esperado) in txt,
        'PDF com empresa, cliente, vendedor, itens, total e condições')
-    # fechar: vira pedido com os preços combinados
+    # fechar: só marca como fechado, sem pedido
     pg.click('[data-act=oe-fechar]'); W(); ok(pg.locator('#painelFechar').count() == 1 and pg.is_checked('input[name=fcforma][value=boleto]'), 'fechar: já vem com o boleto das condições')
     pg.click('[data-act=oe-fechar-ok]'); parado(pg, 1500)
-    ped = json.loads(banco("select row_to_json(p) from pedidos p"))
-    ok(ped['orcamento_id'] == o['id'] and ped['forma_pagamento'] == 'boleto' and ped['boleto_dias'] == [30, 60] and ped['boleto_status'] == 'pendente' and ped['vendedor_id'] == o['vendedor_id'], 'pedido criado para o faturamento (boleto para o financeiro aprovar)')
-    ok(abs(float(banco("select total from pedidos_totais")) - esperado) < .01 and banco("select preco_unit from itens_pedido where codigo = 'FG4FSD-AZU'") == '1390.00', 'pedido com os preços combinados no orçamento')
-    ok(banco("select situacao || '|' || (pedido_id is not null)::text from orcamentos") == 'concluido|true' and 'virou o' in pg.inner_text('.main') and pg.locator('[data-act=oe-salvar]').count() == 0, 'orçamento fechado, ligado ao pedido e travado')
+    ok(banco("select (select count(*) from pedidos) + (select count(*) from itens_pedido) + (select count(*) from parcelas_boleto)") == '0', 'fechar não cria pedido nem parcela')
+    ok(banco("select situacao || '|' || (pedido_id is null)::text || '|' || (fechado_em is not null)::text || '|' || total from orcamentos") == f'concluido|true|true|{esperado:.2f}' and 'não muda mais' in pg.inner_text('.main') and pg.locator('[data-act=oe-salvar]').count() == 0, 'orçamento fechado e travado')
     pg.screenshot(path=R + '/testes/shots/t25_fechado.png')
-    pg.click('[data-act=oe-voltar]'); W(); pg.click('[data-act=ol-sit][data-v=concluido]'); W(); ok('Restaurante Sabor' in pg.inner_text('#tblOrc') and 'pedido nº' in pg.inner_text('#tblOrc'), 'lista: "Fechados" com o número do pedido')
+    pg.click('[data-act=oe-voltar]'); W(); pg.click('[data-act=ol-sit][data-v=concluido]'); W(); ok('Restaurante Sabor' in pg.inner_text('#tblOrc') and 'pedido' not in pg.inner_text('#tblOrc'), 'lista: "Fechados", sem pedido')
     pg.click('[data-act=ol-sit][data-v=todos]'); W(); pg.screenshot(path=R + '/testes/shots/t25_lista.png')
     # catálogo: "Adicionar ao orçamento"
     ir(pg, 'catalogo'); pg.fill('#bv', 'FG4FSD-PRE'); pg.press('#bv', 'Enter'); W(); pg.click('.cards .card [data-act=add-ao-pedido]'); W()
@@ -76,12 +74,13 @@ try:
     st, r = http(f"rest/v1/orcamentos?id=eq.{o['id']}", mar, {'obs': 'mudei'}, 'PATCH'); ok(st >= 400, 'orçamento fechado não muda')
     st, r = http('rest/v1/rpc/salvar_orcamento', mar, {'p': {'cliente_nome': 'Teste', 'itens': [{'descricao': 'Frete', 'quantidade': 1, 'preco_unit': 0}]}}, 'POST'); oid = r['id']
     st, r = http('rest/v1/rpc/fechar_orcamento', mar, {'p_id': oid, 'p': {'forma_pagamento': 'pix'}}, 'POST'); ok(st >= 400 and 'sem preço' in str(r), 'item sem preço não fecha')
-    st, r = http(f"rest/v1/orcamentos?id=eq.{oid}", mar, {'pedido_id': ped['id']}, 'PATCH'); ok(banco(f"select pedido_id is null from orcamentos where id = '{oid}'") == 't', 'ninguém liga orçamento a pedido na mão')
+    pid = banco("insert into pedidos (vendedor_id, cliente_nome) select id, 'Pedido solto' from perfis where email = 'marina@jcn.test' returning id").split('\n')[0]
+    st, r = http(f"rest/v1/orcamentos?id=eq.{oid}", mar, {'pedido_id': pid}, 'PATCH'); ok(banco(f"select pedido_id is null from orcamentos where id = '{oid}'") == 't', 'ninguém liga orçamento a pedido na mão')
     # representante faz orçamento
     pg.goto(B); W(1000); entrar(pg, 'vendas', 'paulo@jcn.test', 'Paulo#2026'); ok('Orçamentos' in nav(pg), 'representante tem Orçamentos')
     ir(pg, 'orcamentos'); pg.click('[data-act=oe-novo]'); W(); pg.fill('[data-oc=nome]', 'Lanchonete do Zé'); pg.fill('#mont-oe [data-pk=busca]', 'FF105'); W(700); pg.click('#mont-oe .pk-card >> nth=0'); W(); pg.click('#mont-oe [data-act=pk-add]'); W()
     pg.click('[data-act=oe-salvar]'); parado(pg, 900); ok(banco("select count(*) from orcamentos o join perfis p on p.id = o.vendedor_id where p.email = 'paulo@jcn.test'") == '1', 'representante cria orçamento')
-    pg.click('[data-act=oe-fechar]'); W(); pg.click('[data-act=oe-fechar-ok]'); parado(pg, 1500); ok(banco("select count(*) from pedidos p join perfis u on u.id = p.vendedor_id where u.email = 'paulo@jcn.test'") == '1', 'representante fecha e o pedido é dele')
+    pg.click('[data-act=oe-fechar]'); W(); pg.click('[data-act=oe-fechar-ok]'); parado(pg, 1500); ok(banco("select count(*) from orcamentos o join perfis u on u.id = o.vendedor_id where u.email = 'paulo@jcn.test' and o.situacao = 'concluido'") == '1' and banco("select count(*) from pedidos p join perfis u on u.id = p.vendedor_id where u.email = 'paulo@jcn.test'") == '0', 'representante fecha, sem pedido')
     sair(pg)
     # administração: dados da empresa no PDF
     entrar(pg, 'vendas', 'admin@jcn.test', 'Admin#2026'); ir(pg, 'orcamentos'); pg.click('#painelEmpresa summary'); pg.fill('[data-emp=cnpj]', '11.222.333/0001-81'); pg.press('[data-emp=cnpj]', 'Tab'); parado(pg, 900)

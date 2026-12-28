@@ -571,7 +571,7 @@ async function baixarArquivo(id) {
 /* ---------- ações ---------- */
 function porNoPedido(id, q) {                                         // "Adicionar ao orçamento" do catálogo: entra no orçamento que está sendo montado
   const p = prod(id); if (!p) return;
-  const d = ui.orcEd && !ui.orcEd.pedido_id ? ui.orcEd : (ui.orcEd = novoOrcEd());
+  const d = ui.orcEd && !fechadoOrc(ui.orcEd) ? ui.orcEd : (ui.orcEd = novoOrcEd());
   d.itens = d.itens.filter(i => i.produto_id || (i.descricao || '').trim());
   const ja = d.itens.find(i => i.produto_id === id);
   if (ja) ja.quantidade = Math.min(9999, (+ja.quantidade || 0) + q); else d.itens.push({ produto_id: p.id, descricao: rotulo(p), codigo: p.codigo || '', quantidade: q, preco_unit: semTabela(d, 'oe') ? 0 : comPct(p.preco, pctOrc(d, 'oe')) });

@@ -18,7 +18,9 @@ const totalOrc = o => dinheiro(subtotalOrc(o) - descontoOrc(o));
 const totaisOrc = (d, onde) => `<div class="orc-totais" id="orcTotais-${onde}">${descPctOrc(d) ? `<p class="orc-linha">Subtotal <b id="orcSubtotal-${onde}">${brl(subtotalOrc(d))}</b></p>
     <p class="orc-linha orc-desc">Desconto PIX (${PIX_DESC}%) <b id="orcDesconto-${onde}">− ${brl(descontoOrc(d))}</b></p>` : ''}
     <p class="orc-total">Total <b id="orcTotal-${onde}">${brl(totalOrc(d))}</b></p></div>`;
-const podeOrc = (o, u) => u && (u.papel === 'admin' || (['vendedor', 'representante'].includes(u.papel) && (!o.id || o.vendedor_id === u.id)));
+// Fechado (atualização 26): não muda mais, nem para a administração; ela pode reabrir. O fechamento não gera pedido.
+const fechadoOrc = o => o.situacao === 'concluido' || !!o.pedido_id;
+const podeOrc = (o, u) => u && !(o.id && fechadoOrc(o)) && (u.papel === 'admin' || (['vendedor', 'representante'].includes(u.papel) && (!o.id || o.vendedor_id === u.id)));
 const itemVazio = () => ({ produto_id: '', descricao: '', codigo: '', quantidade: 1, preco_unit: 0 });
 const novoOrc = pid => ({ id: '', prospect_id: pid || '', desconto_pct: 0, situacao: 'aberto', validade: somaDias(hojeISO(), 7), obs: '', motivo: '', motivo_detalhe: '', itens: [], aba: 'itens' });
 const rascunhoOrc = o => ({ id: o.id, numero: o.numero, prospect_id: o.prospect_id, ligacao_id: o.ligacao_id, vendedor_id: o.vendedor_id, criado_em: o.criado_em, situacao: o.situacao, validade: o.validade || '', obs: o.obs || '',
@@ -151,14 +153,20 @@ function dOrcamento(dr, u) {
   return `<h2 class="dt">${d.id ? `Orçamento nº ${esc(d.numero)}` : 'Novo orçamento'}</h2>
   <p class="note"><button class="linkbtn" data-act="abrir-prospect" data-id="${esc(p.id)}"><b>${esc(p.loja)}</b></button> · ${esc(p.cidade)}/${esc(p.uf)}${p.comprador ? ' · ' + esc(p.comprador) : ''}
     ${d.id ? `<br>Feito em ${dataBR(diaDe(d.criado_em))} por ${esc(nomeVend(d.vendedor_id))}` : ''}</p>
-  ${so ? '<p class="note">Só quem fez o orçamento ou a administração pode alterá-lo.</p>' : ''}
+  ${d.id && fechadoOrc(d) ? histOrc(d) : so ? '<p class="note">Só quem fez o orçamento ou a administração pode alterá-lo.</p>' : ''}
   ${orcEditor(d, 'dr', so)}
   <p class="err" role="alert" ${dr.erro ? '' : 'hidden'}>${esc(dr.erro || '')}</p>
   <div class="foot">${so ? '' : `<button class="btn" data-act="orc-salvar">${d.id ? 'Salvar orçamento' : 'Criar orçamento'}</button>`}
     ${d.id ? `<a class="btn ghost" href="https://wa.me/55${esc(p.telefone)}?text=${encodeURIComponent(textoOrc(d, p))}" target="_blank" rel="noopener">Enviar pelo WhatsApp</a>` : ''}
-    ${d.id ? `<button class="btn ghost" data-act="oe-abrir" data-id="${esc(d.id)}">Abrir completo (PDF e fechar)</button>` : ''}
+    ${d.id ? `<button class="btn ghost" data-act="oe-abrir" data-id="${esc(d.id)}">${fechadoOrc(d) ? 'Abrir completo (PDF)' : 'Abrir completo (PDF e fechar)'}</button>` : ''}
     <button class="btn ghost" data-act="fechar">Fechar</button>
-    ${adm && d.id ? `<button class="btn danger" data-act="orc-apagar" data-confirm="Confirmar: apagar orçamento">Apagar</button>` : ''}</div>`;
+    ${adm && d.id && !fechadoOrc(d) ? `<button class="btn danger" data-act="orc-apagar" data-confirm="Confirmar: apagar orçamento">Apagar</button>` : ''}</div>`;
+}
+// quem fechou e quem reabriu, com data, hora, forma de pagamento e valor (vem do banco: a tela só mostra)
+const formaTxt = h => h.forma_pagamento === 'boleto' ? `boleto parcelado (${(h.boleto_dias || []).join('/')} dias)` : h.forma_pagamento === 'pix' ? (Number(h.desconto_pct) > 0 ? `PIX com ${PIX_DESC}% de desconto` : 'PIX') : 'forma de pagamento a combinar';
+function histOrc(d) {
+  const h = (orcDe(d.id) || {}).historico || []; if (!h.length) return '';
+  return `<div class="note" id="histOrc" style="margin:0 0 12px">${h.map(x => `<div><b>${x.acao === 'fechado' ? 'Fechado' : 'Reaberto'}</b> em ${dtHora(x.em)} por <b>${esc(x.por_nome || '—')}</b>${x.acao === 'fechado' ? `: ${esc(formaTxt(x))}, total de <b>${brl(x.total)}</b>` : ''}</div>`).join('')}</div>`;
 }
 function textoOrc(d, p) {
   return [`Olá${p.comprador ? ', ' + p.comprador : ''}! Segue o orçamento nº ${d.numero} da JCN Gourmet:`, '']

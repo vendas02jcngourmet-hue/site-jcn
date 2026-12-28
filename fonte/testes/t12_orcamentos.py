@@ -63,7 +63,7 @@ try:
     ok(banco("select motivo from orcamentos") == 'concorrente', 'motivo trocado')
     # pela ficha da loja: novo orçamento
     pg.click('.drawer [data-act=abrir-prospect]'); W(); ok('Orçamentos (1)' in pg.inner_text('.drawer'), 'a ficha da loja lista os orçamentos')
-    pg.click('[data-act=orc-novo]'); W(); escolher(pg, '.drawer', p1); ok(pg.locator('.drawer [data-oe=situacao] option[value=concluido]').count() == 0, '"Fechado" só pelo botão de fechar (vira pedido)'); pg.click('[data-act=orc-salvar]'); parado(pg, 900)
+    pg.click('[data-act=orc-novo]'); W(); escolher(pg, '.drawer', p1); ok(pg.locator('.drawer [data-oe=situacao] option[value=concluido]').count() == 0, '"Fechado" só pelo botão de fechar '); pg.click('[data-act=orc-salvar]'); parado(pg, 900)
     ok(banco("select count(*) from orcamentos where situacao = 'aberto' and ligacao_id is null") == '1', 'novo orçamento pela ficha da loja')
     ok(pg.locator('.drawer a[href^="https://wa.me/5517991112222?text="]').count() == 1, 'orçamento salvo pode ser enviado pelo WhatsApp')
     pg.click('.drawer [data-act=fechar]'); W(); sair(pg)
