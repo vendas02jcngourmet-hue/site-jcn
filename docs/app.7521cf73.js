@@ -655,7 +655,7 @@ function voltarSite() {
 }
 function entrarComo(u) {
   sessao = u.id;
-  ui.erro = ''; ui.galBusca = ''; ui.galCat = ''; ui.view = NAV[u.papel][0][0]; ui.pedido = null; ui.orcEd = null; ui.orcLista = null; ui.carrinho = null; ui.checkout = null; ui.acesso = null; renderApp(); scrollTo(0, 0);
+  ui.erro = ''; ui.galBusca = ''; ui.galCat = ''; ui.view = NAV[u.papel][0][0]; ui.ligTela = ''; ui.leads = null; ui.pedido = null; ui.orcEd = null; ui.orcLista = null; ui.carrinho = null; ui.checkout = null; ui.acesso = null; renderApp(); scrollTo(0, 0);
 }
 
 function renderApp() {
@@ -1142,7 +1142,7 @@ const acts = {
     if (a !== b) { ui.drawer.erro = 'As duas senhas não estão iguais.'; return renderDrawer(); }
     try { await SB.trocarSenha(a); fecharDrawer(); toast('Senha trocada.'); } catch (err) { ui.drawer.erro = msgErro(err); renderDrawer(); }
   },
-  'nav': e => { ui.view = e.dataset.view; ui.acesso = null; try { sessionStorage.setItem('jcn-tela', ui.view); } catch (err) { } renderApp(); scrollTo(0, 0); if (ui.view === 'ligacoes') irRetornos(); },
+  'nav': e => { ui.view = e.dataset.view; ui.ligTela = ''; ui.acesso = null; try { sessionStorage.setItem('jcn-tela', ui.view); } catch (err) { } renderApp(); scrollTo(0, 0); if (ui.view === 'ligacoes') irRetornos(); },
   'fechar': fecharDrawer,
   'fundo': (e, ev) => { if (ev.target === e) fecharDrawer(); },
   'fechar-viewer': () => { const v = $('.viewer'); if (v) v.remove(); },
@@ -2131,12 +2131,14 @@ const orcLink = l => orcs().filter(o => o.ligacao_id === l.id).map(o => `<div cl
 
 /* ---------- tela: Ligações ---------- */
 function vLigacoes(u) {
+  if (ui.ligTela === 'leads' && leadsOk()) return vLeads(u);
   const d = ui.lig || (ui.lig = novaLig()), adm = u.papel === 'admin', ja = crm().prospects.find(p => p.telefone === soDig(d.telefone).replace(/^55(?=\d{10,11}$)/, ''));
   const soMeus = !adm, ret = retornosPendentes(u, soMeus), hoje = hojeISO();
   const minhas = crm().ligacoes.filter(l => adm || l.vendedor_id === u.id).slice(0, 40);
   const hojeN = crm().ligacoes.filter(l => l.vendedor_id === u.id && diaDe(l.feita_em) === hoje).length;
   const campo = (k, t, extra = '') => `<label class="field"><span>${t}</span><input id="lg-${k}" data-lg="${k}" value="${esc(d[k])}" ${extra}></label>`;
   return `<h1>Ligações</h1><p class="sub">Registre cada ligação. A loja entra sozinha na base de possíveis clientes. ${!adm && regiaoDe(u.id) ? `Se ela for da região de outra vendedora, o retorno vai para ela e a ligação fica no seu nome. Sua região: ${esc(regiaoDe(u.id))}. ` : ''}Você fez ${hojeN} ${hojeN === 1 ? 'ligação' : 'ligações'} hoje.</p>
+  ${abasLig()}
   ${avisoCRM()}
   <div class="panel"><h2>Registrar ligação</h2>
     <div class="grid3">${campo('telefone', 'Telefone da loja (com DDD)', 'inputmode="tel" autocomplete="off" placeholder="(17) 99999-9999"')}${campo('loja', 'Nome da loja')}${campo('comprador', 'Nome do comprador')}</div>
@@ -2171,6 +2173,7 @@ function filtrarProspects() {
   const q = f.busca.trim().toLowerCase(), qd = soDig(f.busca), hoje = hojeISO();
   return crm().prospects.filter(p => (!f.uf || p.uf === f.uf) && (!f.cidade || p.cidade.toLowerCase() === f.cidade.toLowerCase()) && (!f.situacao || p.situacao === f.situacao)
     && (!f.vendedor || (f.vendedor === 'sem' ? !p.vendedora_id : p.vendedora_id === f.vendedor))
+    && (!f.origem || (f.origem === 'leads') === ehLead(p))
     && (!f.retorno || (p.proximo_contato && p.proximo_contato <= hoje))
     && (!q || (p.loja + ' ' + (p.comprador || '') + ' ' + p.cidade + ' ' + (p.email || '')).toLowerCase().includes(q) || (qd.length >= 4 && p.telefone.includes(qd))));
 }
@@ -2189,12 +2192,13 @@ function vClientes(u) {
     <select class="inp" style="width:auto" data-chg="pc-f" data-k="cidade" aria-label="Cidade"><option value="">Todas as cidades</option>${cidades.map(x => `<option ${x === f.cidade ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
     <select class="inp" style="width:auto" data-chg="pc-f" data-k="situacao" aria-label="Situação"><option value="">Todas as situações</option>${Object.entries(SITUACOES).map(([k, [t]]) => `<option value="${k}" ${k === f.situacao ? 'selected' : ''}>${t}</option>`).join('')}</select>
     ${adm ? `<select class="inp" style="width:auto" data-chg="pc-f" data-k="vendedor" aria-label="Vendedora da região"><option value="">Todas as regiões</option>${vends.map(x => `<option value="${esc(x.id)}" ${x.id === f.vendedor ? 'selected' : ''}>Região de ${esc(x.nome)}</option>`).join('')}<option value="sem" ${f.vendedor === 'sem' ? 'selected' : ''}>Sem região</option></select>` : ''}
+    ${todos.some(ehLead) ? `<select class="inp" style="width:auto" data-chg="pc-f" data-k="origem" aria-label="Origem"><option value="">Todas as origens</option><option value="leads" ${f.origem === 'leads' ? 'selected' : ''}>Busca de leads</option><option value="outras" ${f.origem === 'outras' ? 'selected' : ''}>Cadastradas pela equipe</option></select>` : ''}
     <label class="check"><input type="checkbox" data-chg="pc-f" data-k="retorno" ${f.retorno ? 'checked' : ''}> Com retorno vencendo</label>
     <button class="btn ghost sm" data-act="pc-csv">Baixar planilha</button></div>
   <p class="note">${lista.length} de ${todos.length} ${todos.length === 1 ? 'loja' : 'lojas'}${porSit.length ? ' · ' + porSit.map(([k, n]) => `${SITUACOES[k][0]}: ${n}`).join(' · ') : ''}</p>
   ${porCidade.size > 1 ? `<div class="cidades">${[...porCidade.entries()].sort((a, b) => b[1] - a[1]).slice(0, 24).map(([c, n]) => `<button class="chip" data-act="pc-cidade" data-c="${esc(c)}">${esc(c)} <b>${n}</b></button>`).join('')}</div>` : ''}
   ${lista.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Loja</th><th>Telefone</th><th>Cidade</th>${adm ? '<th>Vendedora</th>' : ''}<th>Situação</th><th>Última ligação</th><th>Retornar</th><th class="num">Ligações</th></tr></thead><tbody>
-    ${lista.map(p => { const ls = ligDe(p.id); return `<tr><td><button class="linkbtn" data-act="abrir-prospect" data-id="${esc(p.id)}"><b>${esc(p.loja)}</b></button>${p.comprador ? `<div class="note">${esc(p.comprador)}</div>` : ''}</td>
+    ${lista.map(p => { const ls = ligDe(p.id); return `<tr><td><button class="linkbtn" data-act="abrir-prospect" data-id="${esc(p.id)}"><b>${esc(p.loja)}</b></button>${p.comprador ? `<div class="note">${esc(p.comprador)}</div>` : ''}${ehLead(p) ? `<div class="note">Busca de leads · ${esc(nichosTxt(p.nichos))} · ${dataBR(diaDe(p.importado_em))}</div>` : ''}</td>
       <td><a href="tel:+55${esc(p.telefone)}">${esc(telFmt(p.telefone))}</a> <a class="note" href="https://wa.me/55${esc(p.telefone)}" target="_blank" rel="noopener">WhatsApp</a></td>
       <td>${esc(p.cidade)}/${esc(p.uf)}</td>${adm ? `<td>${esc(donaDe(p))}</td>` : ''}<td>${chipRes(p.situacao)}</td>
       <td>${p.ultima_ligacao ? `${dataBR(diaDe(p.ultima_ligacao))}<div class="note">${esc(nomeVend((ls[0] || {}).vendedor_id))}</div>` : '—'}</td>
@@ -2210,6 +2214,7 @@ function dProspect(dr, u) {
   const ls = ligDe(p.id), adm = u.papel === 'admin';
   const campo = (k, t, extra = '') => `<label class="field"><span>${t}</span><input data-pd="${k}" value="${esc(d[k])}" ${extra}></label>`;
   return `<h2 class="dt">${esc(p.loja)}</h2><p class="note">${chipRes(p.situacao)} · ${esc(p.cidade)}/${esc(p.uf)} · cadastrada em ${dataBR(diaDe(p.criado_em))} por ${esc(nomeVend(p.criado_por))}${(crm().regioes || []).length ? ` · região: ${esc(donaDe(p))}` : ''}</p>
+  ${ehLead(p) ? `<p class="note">Origem: Busca de leads, importada em ${dataBR(diaDe(p.importado_em))} · ${esc(nichosTxt(p.nichos))}${p.endereco ? ` · ${esc(p.endereco)}` : ''} · <a href="${esc(mapaGoogle({ nome: p.loja, endereco: p.endereco }, p))}" target="_blank" rel="noopener">Ver no Google Maps</a></p>` : ''}
   <div class="bar"><a class="btn sm" href="tel:+55${esc(p.telefone)}">Ligar ${esc(telFmt(p.telefone))}</a><a class="btn ghost sm" href="https://wa.me/55${esc(p.telefone)}" target="_blank" rel="noopener">WhatsApp</a>
     <button class="btn ghost sm" data-act="lig-desta" data-id="${esc(p.id)}">Registrar nova ligação</button></div>
   <h3>Histórico (${ls.length} ${ls.length === 1 ? 'ligação' : 'ligações'})</h3>
@@ -2248,7 +2253,7 @@ function ligsDoRelatorio() {
 function vRelLig(u) {
   if (u.papel !== 'admin') return '';
   const r = ui.relLig || (ui.relLig = { per: 'semana', vendedor: '', resultado: '', cidade: '' }), [de, ate] = faixaLig(r.per), ls = ligsDoRelatorio(), hoje = hojeISO();
-  const lojasL = new Set(ls.map(l => l.prospect_id)), novos = crm().prospects.filter(p => { const d = diaDe(p.criado_em); return d >= de && d <= ate; });
+  const lojasL = new Set(ls.map(l => l.prospect_id)), novosT = crm().prospects.filter(p => { const d = diaDe(p.criado_em); return d >= de && d <= ate; }), novos = novosT.filter(p => !ehLead(p)), nLeads = novosT.length - novos.length;
   const conta = k => ls.filter(l => l.resultado === k).length, atras = retornosPendentes(u, false).filter(p => p.proximo_contato < hoje).length;
   const atend = ls.filter(l => !['nao_atendeu', 'numero_errado'].includes(l.resultado)).length;
   const tile = (rot, v, sub) => `<div class="tile"><span class="t-rot">${rot}</span><b class="t-val">${v}</b><span class="t-sub">${sub}</span></div>`;
@@ -2272,7 +2277,7 @@ function vRelLig(u) {
     ${tile('Atendidas', atend, `${pct(atend, ls.length)} das ligações`)}
     ${tile('Interessados', conta('interessado'), `${conta('retornar')} pediram retorno`)}
     ${tile('Viraram clientes', conta('cliente'), `${pct(conta('cliente'), lojasL.size)} das lojas contatadas`)}
-    ${tile('Lojas novas na base', novos.length, `${crm().prospects.length} no total`)}
+    ${tile('Lojas novas na base', novos.length, `${nLeads ? `mais ${nLeads} da busca de leads · ` : ''}${crm().prospects.length} no total`)}
     ${tile('Retornos atrasados', atras, 'de toda a equipe, hoje')}
   </div>
   ${dias.length > 1 ? `<div class="panel"><h2>Ligações por dia</h2><div class="barras">${porDia.map(([d, n]) => `<div class="bdia" title="${dataBR(d)}: ${n}"><span class="bn">${n || ''}</span><i style="height:${Math.round(n / maxD * 100)}%"></i><span class="bd">${d.slice(8)}/${d.slice(5, 7)}</span></div>`).join('')}</div></div>` : ''}
@@ -2282,6 +2287,7 @@ function vRelLig(u) {
   ${pc.size ? `<div class="panel" id="relCid"><h2>Por cidade</h2><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Cidade</th><th class="num">Ligações</th><th class="num">Lojas</th><th class="num">Interessados</th><th class="num">Viraram clientes</th></tr></thead><tbody>
     ${[...pc.entries()].sort((a, b) => b[1].n - a[1].n).map(([c, o]) => `<tr><td>${esc(c)}</td><td class="num">${o.n}</td><td class="num">${o.lojas.size}</td><td class="num">${o.int}</td><td class="num">${o.cli}</td></tr>`).join('')}
   </tbody></table></div></div>` : ''}
+  ${relLeads(de, ate, r)}
   ${relOrcs(de, ate, r)}
   <div class="panel" id="relLista"><h2>Todas as ligações do período (${ls.length})</h2>
     ${ls.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Data</th><th>Loja</th><th>Cidade</th><th>Vendedor</th><th>Resultado</th><th>Tratativa</th></tr></thead><tbody>${ls.slice(0, 300).map(l => linhaLig(l, true)).join('')}</tbody></table></div>${ls.length > 300 ? '<p class="note">Mostrando as 300 mais recentes. A planilha traz todas.</p>' : ''}` : '<p class="note" style="margin:0">Nenhuma ligação neste período.</p>'}</div>`;
@@ -2298,7 +2304,7 @@ function baixarCSV(nome, linhas) {
 Object.assign(acts, {
   'lig-limpar': () => { ui.lig = novaLig(); ui.ligErro = ''; renderApp(); },
   'lig-usar': e => { const p = prospectDe(e.dataset.id); if (!p) return; Object.assign(ui.lig, { loja: p.loja, comprador: p.comprador || '', cidade: p.cidade, uf: p.uf, email: p.email || '' }); renderApp(); const t = $('#lg-tratativa'); if (t) t.focus(); },
-  'lig-desta': e => { const p = prospectDe(e.dataset.id); if (!p) return; ui.lig = { ...novaLig(), telefone: telFmt(p.telefone), loja: p.loja, comprador: p.comprador || '', cidade: p.cidade, uf: p.uf, email: p.email || '' }; ui.ligErro = ''; fecharDrawer(); ui.view = 'ligacoes'; renderApp(); scrollTo(0, 0); const t = $('#lg-tratativa'); if (t) t.focus(); },
+  'lig-desta': e => { const p = prospectDe(e.dataset.id); if (!p) return; ui.lig = { ...novaLig(), telefone: telFmt(p.telefone), loja: p.loja, comprador: p.comprador || '', cidade: p.cidade, uf: p.uf, email: p.email || '' }; ui.ligErro = ''; fecharDrawer(); ui.view = 'ligacoes'; ui.ligTela = ''; renderApp(); scrollTo(0, 0); const t = $('#lg-tratativa'); if (t) t.focus(); },
   'lig-salvar': async () => {
     const u = eu(); if (!podeCRM(u) || ui.ocupado) return;
     const d = ui.lig, tel = soDig(d.telefone).replace(/^55(?=\d{10,11}$)/, ''), erro = m => { ui.ligErro = m; renderApp(); const x = $('#lgErro'); if (x) x.scrollIntoView({ block: 'center' }); };
@@ -2337,8 +2343,8 @@ Object.assign(acts, {
   'prospect-apagar': async () => { if (eu().papel !== 'admin') return; const id = ui.drawer.id; try { await API.apagarProspect(id); fecharDrawer(); renderApp(); toast('Loja apagada da base.'); } catch (err) { toast(msgErro(err)); } },
   'lig-apagar': async e => { if (eu().papel !== 'admin') return; try { await API.apagarLigacao(e.dataset.id); refresh(); toast('Ligação apagada.'); } catch (err) { toast(msgErro(err)); } },
   'pc-cidade': e => { const [c, uf] = e.dataset.c.split('/'); Object.assign(ui.pcF, { cidade: c, uf }); renderApp(); },
-  'pc-csv': () => baixarCSV('possiveis-clientes.csv', [['Loja', 'Comprador', 'Telefone', 'E-mail', 'Cidade', 'UF', 'Vendedora da região', 'Situação', 'Última ligação', 'Último vendedor', 'Última tratativa', 'Retornar em', 'Ligações', 'Observações']]
-    .concat(filtrarProspects().map(p => { const l = ligDe(p.id)[0] || {}; return [p.loja, p.comprador, telFmt(p.telefone), p.email, p.cidade, p.uf, donaDe(p), SITUACOES[p.situacao][0], p.ultima_ligacao ? dataBR(diaDe(p.ultima_ligacao)) : '', l.vendedor_id ? nomeVend(l.vendedor_id) : '', l.tratativa, p.proximo_contato ? dataBR(p.proximo_contato) : '', ligDe(p.id).length, p.observacoes]; }))),
+  'pc-csv': () => baixarCSV('possiveis-clientes.csv', [['Loja', 'Comprador', 'Telefone', 'E-mail', 'Cidade', 'UF', 'Vendedora da região', 'Situação', 'Última ligação', 'Último vendedor', 'Última tratativa', 'Retornar em', 'Ligações', 'Observações', 'Origem', 'Nichos', 'Endereço']]
+    .concat(filtrarProspects().map(p => { const l = ligDe(p.id)[0] || {}; return [p.loja, p.comprador, telFmt(p.telefone), p.email, p.cidade, p.uf, donaDe(p), SITUACOES[p.situacao][0], p.ultima_ligacao ? dataBR(diaDe(p.ultima_ligacao)) : '', l.vendedor_id ? nomeVend(l.vendedor_id) : '', l.tratativa, p.proximo_contato ? dataBR(p.proximo_contato) : '', ligDe(p.id).length, p.observacoes, ehLead(p) ? 'Busca de leads' : '', nichosTxt(p.nichos), p.endereco]; }))),
   'rel-csv': () => baixarCSV('ligacoes.csv', [['Data', 'Hora', 'Vendedor', 'Loja', 'Comprador', 'Telefone', 'Cidade', 'UF', 'Resultado', 'Tratativa', 'Retornar em']]
     .concat(ligsDoRelatorio().map(l => { const p = prospectDe(l.prospect_id) || {}; return [dataBR(diaDe(l.feita_em)), horaDe(l.feita_em), nomeVend(l.vendedor_id), p.loja, p.comprador, telFmt(p.telefone || ''), p.cidade, p.uf, RESULTADOS[l.resultado][0], l.tratativa, l.retornar_em ? dataBR(l.retornar_em) : '']; })))
 });
@@ -2358,6 +2364,138 @@ document.addEventListener('input', ev => {
   if (t.id === 'pcBusca') { ui.pcF.busca = t.value; clearTimeout(tPc); tPc = setTimeout(() => { renderApp(); const i = $('#pcBusca'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 300); }
 });
 document.addEventListener('change', ev => { const t = ev.target; if (t.dataset && t.dataset.lg && ui.lig) { ui.lig[t.dataset.lg] = t.value; if (t.dataset.lg === 'resultado' && $('#lgRetRot')) $('#lgRetRot').textContent = rotRetorno(t.value); if (t.dataset.lg === 'uf' && ui.lig.orc && regioes().length) regiaoNaTela(ui.lig.orc, 'lig'); } if (t.dataset && t.dataset.pd && ui.drawer && ui.drawer.draft) ui.drawer.draft[t.dataset.pd] = t.value; });
+
+/* ---------- Buscar leads (dentro de Ligações) ----------
+   Procura lojas de uma cidade na base aberta guardada no Supabase, mostra a prévia (nada é salvo) e importa só as
+   marcadas para Possíveis clientes. Região, limites e loja repetida são conferidos no servidor (função buscar-leads e banco). */
+const NICHOS = { agropecuaria: 'Agropecuária e ração', pet: 'Pet shop', construcao: 'Construção', ferramentas: 'Ferramentas e ferragens', utilidades: 'Utilidades domésticas', moveleiro: 'Moveleiro' };
+const ESTADOS = { AC: 'Acre', AL: 'Alagoas', AP: 'Amapá', AM: 'Amazonas', BA: 'Bahia', CE: 'Ceará', DF: 'Distrito Federal', ES: 'Espírito Santo', GO: 'Goiás', MA: 'Maranhão', MT: 'Mato Grosso', MS: 'Mato Grosso do Sul', MG: 'Minas Gerais', PA: 'Pará', PB: 'Paraíba', PR: 'Paraná', PE: 'Pernambuco', PI: 'Piauí', RJ: 'Rio de Janeiro', RN: 'Rio Grande do Norte', RS: 'Rio Grande do Sul', RO: 'Rondônia', RR: 'Roraima', SC: 'Santa Catarina', SP: 'São Paulo', SE: 'Sergipe', TO: 'Tocantins' };
+const regiaoExtenso = vid => regiaoDe(vid).replace(/\b[A-Z]{2}\b(?! \d)/g, x => ESTADOS[x] || x);
+const nichosTxt = l => (l || []).map(n => NICHOS[n] || n).join(', ');
+const ehLead = p => !!p && p.origem === 'busca_leads';
+const leadsOk = () => !!(crm().leads && crm().leads.config);
+const LEADS_PAG = 50;
+const novaBusca = () => ({ cidade: '', uf: 'SP', nichos: {}, erro: '', r: null, sel: {}, filtro: '', ver: LEADS_PAG, ocupado: '' });
+const buscaLeads = () => ui.leads || (ui.leads = novaBusca());
+function abasLig() {
+  return leadsOk() ? `<div class="ff-cats abas-lig" role="tablist">${[['', 'Registrar e retornos'], ['leads', 'Buscar leads']].map(([k, t]) => `<button class="chip${(ui.ligTela || '') === k ? ' on' : ''}" role="tab" aria-selected="${(ui.ligTela || '') === k}" data-act="lig-tela" data-v="${k}">${t}</button>`).join('')}</div>` : '';
+}
+const mapaGoogle = (l, r) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([l.nome, l.endereco, r.cidade, r.uf].filter(Boolean).join(', '));
+const leadsVistos = b => { const q = b.filtro.trim().toLowerCase(); return b.r.lojas.filter(l => (!b.soNovas || !l.repetida) && (!q || (l.nome + ' ' + l.endereco).toLowerCase().includes(q))); };
+const leadsMarcados = b => b.r ? b.r.lojas.filter(l => b.sel[l.id] && !l.repetida) : [];
+function saldoTxt(s, adm) {
+  return adm ? 'Administração: sem limite por dia.' : `Hoje você ainda tem <b>${s.buscas}</b> de ${s.buscas_dia} buscas e pode importar <b>${s.importacoes}</b> de ${s.importacoes_dia} lojas.`;
+}
+function vLeads(u) {
+  const b = buscaLeads(), adm = u.papel === 'admin', s = crm().leads.saldo, semReg = !adm && !regiaoDe(u.id);
+  return `<h1>Ligações</h1><p class="sub">Busque lojas de uma cidade, marque as que interessam e puxe para Possíveis clientes. ${!adm && !semReg ? `Sua região: ${esc(regiaoExtenso(u.id))}.` : ''}</p>
+  ${abasLig()}
+  ${semReg ? '<div class="panel"><p style="margin:0">Seu acesso não tem uma região definida, por isso não busca leads. Fale com a administração.</p></div>' : `
+  <div class="panel" id="leadsBusca"><h2>Buscar lojas</h2>
+    <div class="grid-leads"><label class="field"><span>Cidade</span><input id="ld-cidade" data-ld="cidade" list="ldCidades" autocomplete="off" value="${esc(b.cidade)}" placeholder="Ex.: Catanduva"></label>
+      <label class="field"><span>Estado</span><select id="ld-uf" data-ld="uf">${Object.entries(ESTADOS).map(([k, t]) => `<option value="${k}" ${k === b.uf ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
+    <datalist id="ldCidades">${opcoesCidade(b.uf)}</datalist>
+    <fieldset class="res"><legend>Nichos (pode marcar mais de um)</legend>${Object.entries(NICHOS).map(([k, t]) => `<label class="opt-res"><input type="checkbox" data-ldn="${k}" ${b.nichos[k] ? 'checked' : ''}> ${t}</label>`).join('')}</fieldset>
+    <p class="err" role="alert" id="ldErro" ${b.erro ? '' : 'hidden'}>${esc(b.erro)}</p>
+    <div class="bar" style="margin:12px 0 0"><button class="btn" data-act="leads-buscar" ${b.ocupado ? 'disabled' : ''}>${b.ocupado === 'buscar' ? 'Buscando…' : 'Buscar lojas'}</button><span class="note" id="ldSaldo">${s ? saldoTxt(s, adm) : ''}</span></div></div>
+  ${b.r ? previaLeads(b, adm) : ''}`}`;
+}
+function previaLeads(b, adm) {
+  const r = b.r, vis = leadsVistos(b), pag = vis.slice(0, b.ver), rep = r.lojas.filter(l => l.repetida).length, n = leadsMarcados(b).length;
+  if (!r.lojas.length) return `<div class="panel" id="leadsPrevia"><h2>Nenhuma loja encontrada</h2><p class="note" style="margin:0">A base não tem loja de ${esc(nichosTxt(r.nichos))} com telefone em ${esc(r.cidade)}/${esc(r.uf)}. Tente outro nicho ou uma cidade vizinha.</p></div>`;
+  return `<div class="panel" id="leadsPrevia"><div class="galtop"><h2 style="margin:0">${r.lojas.length} ${r.lojas.length === 1 ? 'loja' : 'lojas'} em ${esc(r.cidade)}/${esc(r.uf)}</h2>
+      <span class="note">${esc(nichosTxt(r.nichos))}${rep ? ` · ${rep} já ${rep === 1 ? 'está' : 'estão'} na lista` : ''}${adm ? ` · região de ${esc(r.dona || 'ninguém')}` : ''}</span></div>
+    <p class="note" style="margin:0 0 10px">Prévia: nada foi salvo ainda. Marque as lojas e clique em "${adm ? 'Puxar para a dona da região' : 'Puxar para minhas ligações'}".</p>
+    <div class="bar"><input class="inp" style="width:min(18rem,100%)" type="search" id="ldFiltro" placeholder="Filtrar por nome ou endereço" value="${esc(b.filtro)}" aria-label="Filtrar lojas">
+      <label class="check"><input type="checkbox" data-chg="leads-novas" ${b.soNovas ? 'checked' : ''}> Esconder as que já estão na lista</label>
+      <button class="btn ghost sm" data-act="leads-todas">Marcar as que aparecem</button><button class="btn ghost sm" data-act="leads-nenhuma" ${n ? '' : 'disabled'}>Desmarcar todas</button></div>
+    ${pag.length ? `<div class="tbl-wrap"><table class="tbl tbl-leads"><thead><tr><th><span class="so-leitor">Marcar</span></th><th>Loja</th><th>Telefone</th><th>Cidade</th><th>Endereço</th><th>Nicho</th><th>Avaliação</th></tr></thead><tbody>
+      ${pag.map(l => `<tr class="${l.repetida ? 'ja-tem' : ''}"><td><input type="checkbox" data-lds="${esc(l.id)}" aria-label="Marcar ${esc(l.nome)}" ${l.repetida ? 'disabled' : b.sel[l.id] ? 'checked' : ''}></td>
+        <td><b>${esc(l.nome)}</b>${l.repetida ? '<div><span class="chip warn">já está na lista</span></div>' : ''}</td><td style="white-space:nowrap">${esc(telFmt(l.telefone))}</td><td>${esc(r.cidade)}/${esc(r.uf)}</td><td>${esc(l.endereco || '—')}</td><td>${esc(nichosTxt(l.nichos))}</td>
+        <td><a href="${esc(mapaGoogle(l, r))}" target="_blank" rel="noopener">Ver no Google Maps</a></td></tr>`).join('')}</tbody></table></div>` : '<p class="note">Nenhuma loja com este filtro.</p>'}
+    ${vis.length > pag.length ? `<div class="bar" style="margin:12px 0 0"><button class="btn ghost sm" data-act="leads-mais">Mostrar mais ${Math.min(LEADS_PAG, vis.length - pag.length)}</button><span class="note">Mostrando ${pag.length} de ${vis.length}.</span></div>` : ''}
+    <div class="bar leads-acao"><button class="btn" data-act="leads-importar" ${n && !b.ocupado ? '' : 'disabled'}>${b.ocupado === 'importar' ? 'Puxando…' : adm ? 'Puxar para a dona da região' : 'Puxar para minhas ligações'}</button><span class="note" id="ldMarcadas">${marcadasTxt(n)}</span></div>
+    <p class="note" style="margin:10px 0 0">Dados: Overture Maps Foundation, overturemaps.org (base aberta).</p></div>`;
+}
+const marcadasTxt = n => n ? `${n} ${n === 1 ? 'loja marcada' : 'lojas marcadas'}` : 'Nenhuma loja marcada';
+// cidades do estado escolhido, para completar enquanto digita (município e DDD ficam no banco)
+const cidadesUF = {};
+const opcoesCidade = uf => (cidadesUF[uf] || []).map(c => `<option value="${esc(c)}"></option>`).join('');
+async function carregarCidades(uf) {
+  if (cidadesUF[uf]) return;
+  try { cidadesUF[uf] = (await SB.sel('cidades_ddd', `select=nome&uf=eq.${uf}&order=nome.asc`)).map(x => x.nome); } catch (e) { return; }
+  const d = $('#ldCidades'); if (d && buscaLeads().uf === uf) d.innerHTML = opcoesCidade(uf);
+}
+
+/* ---------- relatório do administrador: buscas, resultado das lojas importadas e limites ---------- */
+function relLeads(de, ate, r) {
+  if (!leadsOk()) return '';
+  const L = crm().leads, dentro = d => d >= de && d <= ate, quemV = id => !r.vendedor || id === r.vendedor;
+  const imp = crm().prospects.filter(p => ehLead(p) && dentro(diaDe(p.importado_em)) && (!r.cidade || p.cidade + '/' + p.uf === r.cidade)), leads = new Set(crm().prospects.filter(ehLead).map(p => p.id));
+  const ls = ligsDoRelatorio().filter(l => leads.has(l.prospect_id)), ids = [...new Set(ls.map(l => l.vendedor_id).concat(imp.map(p => p.vendedora_id)))].filter(id => id && quemV(id));
+  const linha = (nome, x, n) => `<tr><td><b>${esc(nome)}</b></td><td class="num">${n}</td><td class="num">${new Set(x.map(l => l.prospect_id)).size}</td><td class="num"><b>${x.length}</b></td>${Object.keys(RESULTADOS).map(k => `<td class="num">${x.filter(l => l.resultado === k).length}</td>`).join('')}<td class="num">${x.length ? Math.round(x.filter(l => l.resultado === 'numero_errado').length / x.length * 100) + '%' : '—'}</td></tr>`;
+  const bs = L.buscas.filter(b => dentro(b.dia) && quemV(b.usuario_id) && (!r.cidade || b.cidade.toLowerCase() + '/' + b.uf === r.cidade.slice(0, -3).toLowerCase() + r.cidade.slice(-3))), g = L.config;
+  return `<div class="panel" id="relLeads"><h2>Lojas da Busca de leads: resultado das ligações</h2>
+    <p class="note" style="margin:0 0 10px">Só ligações feitas para lojas com origem "Busca de leads", no período e nos filtros acima. "Número errado %" mostra se os telefones da base são bons.</p>
+    ${ids.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Vendedora</th><th class="num">Lojas importadas</th><th class="num">Lojas ligadas</th><th class="num">Ligações</th>${Object.values(RESULTADOS).map(([t]) => `<th class="num">${t}</th>`).join('')}<th class="num">Número errado %</th></tr></thead><tbody>
+      ${ids.map(id => linha(nomeVend(id), ls.filter(l => l.vendedor_id === id), imp.filter(p => p.vendedora_id === id).length)).join('')}${ids.length > 1 ? linha('Total', ls.filter(l => quemV(l.vendedor_id)), imp.filter(p => ids.includes(p.vendedora_id)).length) : ''}</tbody></table></div>` : '<p class="note" style="margin:0">Nenhuma loja importada ou ligada neste período.</p>'}
+    <h3>Buscas feitas (${bs.length})</h3>
+    ${bs.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Quando</th><th>Quem</th><th>Cidade</th><th>Nichos</th><th class="num">Encontradas</th><th class="num">Importadas</th></tr></thead><tbody>${bs.slice(0, 200).map(b => `<tr><td>${dataBR(b.dia)} ${horaDe(b.em)}</td><td>${esc(nomeVend(b.usuario_id))}</td><td>${esc(b.cidade)}/${esc(b.uf)}</td><td>${esc(nichosTxt(b.nichos))}</td><td class="num">${b.encontradas}</td><td class="num">${b.importadas}</td></tr>`).join('')}</tbody></table></div>` : '<p class="note" style="margin:0">Nenhuma busca neste período.</p>'}
+    <h3>Limites por vendedora</h3>
+    <div class="bar" style="align-items:end;margin:0"><label class="field"><span>Buscas por dia</span><input class="inp" id="lcBuscas" type="number" min="0" max="500" value="${g.buscas_dia}"></label><label class="field"><span>Lojas importadas por dia</span><input class="inp" id="lcImp" type="number" min="0" max="1000" value="${g.importacoes_dia}"></label>
+      <label class="field"><span>Confiança mínima do cadastro (%)</span><input class="inp" id="lcConf" type="number" min="60" max="99" value="${Math.round(g.confianca_min * 100)}"></label><button class="btn sm" data-act="leads-limites">Salvar limites</button></div>
+    <p class="note" style="margin:8px 0 0">Subir a confiança mostra menos lojas, com cadastro mais seguro. O menor valor é 60%.</p></div>`;
+}
+
+Object.assign(acts, {
+  'lig-tela': e => { ui.ligTela = e.dataset.v; renderApp(); scrollTo(0, 0); if (ui.ligTela === 'leads') carregarCidades(buscaLeads().uf); },
+  'leads-buscar': async () => {
+    const b = buscaLeads(), nichos = Object.keys(NICHOS).filter(k => b.nichos[k]); if (b.ocupado) return;
+    if (b.cidade.trim().length < 2) { b.erro = 'Informe a cidade.'; return renderApp(); }
+    if (!nichos.length) { b.erro = 'Marque pelo menos um nicho.'; return renderApp(); }
+    Object.assign(b, { erro: '', r: null, sel: {}, filtro: '', ver: LEADS_PAG, ocupado: 'buscar' }); renderApp();
+    try { b.r = await SB.funcao('buscar-leads', { acao: 'buscar', cidade: b.cidade.trim(), uf: b.uf, nichos }); b.cidade = b.r.cidade; crm().leads.saldo = b.r.saldo; }
+    catch (e) { b.erro = msgErro(e); }
+    b.ocupado = ''; if (ui.view === 'ligacoes') renderApp(); const p = $('#leadsPrevia'); if (p) p.scrollIntoView({ block: 'start' });
+  },
+  'leads-todas': () => {
+    const b = buscaLeads(), adm = eu().papel === 'admin', s = crm().leads.saldo; let n = leadsMarcados(b).length, faltou = false;
+    leadsVistos(b).slice(0, b.ver).forEach(l => { if (l.repetida || b.sel[l.id]) return; if (!adm && s && n >= s.importacoes) { faltou = true; return; } b.sel[l.id] = true; n++; });
+    renderApp(); if (faltou) toast(`Marquei até o seu limite de hoje: ${s.importacoes} lojas.`);
+  },
+  'leads-nenhuma': () => { buscaLeads().sel = {}; renderApp(); },
+  'leads-mais': () => { buscaLeads().ver += LEADS_PAG; renderApp(); },
+  'leads-importar': async () => {
+    const b = buscaLeads(), ms = leadsMarcados(b); if (!ms.length || b.ocupado) return;
+    b.ocupado = 'importar'; b.erro = ''; renderApp();
+    try {
+      const r = await SB.funcao('buscar-leads', { acao: 'importar', busca: b.r.busca, ids: ms.map(l => l.id) });
+      ms.forEach(l => { l.repetida = true; }); b.sel = {}; await API.recarregarCRM(); if (crm().leads) crm().leads.saldo = r.saldo;
+      toast(`${r.importadas} ${r.importadas === 1 ? 'loja entrou' : 'lojas entraram'} em Possíveis clientes${eu().papel === 'admin' && r.dona ? ' de ' + r.dona : ''}.${r.repetidas ? ` ${r.repetidas} já ${r.repetidas === 1 ? 'estava' : 'estavam'} na lista.` : ''}`);
+    } catch (e) { b.erro = msgErro(e); toast(b.erro); }
+    b.ocupado = ''; if (ui.view === 'ligacoes') renderApp();
+  },
+  'leads-limites': async () => {
+    const n = id => Number(($(id) || {}).value), v = { buscas_dia: n('#lcBuscas'), importacoes_dia: n('#lcImp'), confianca_min: n('#lcConf') / 100 };
+    if (!Number.isInteger(v.buscas_dia) || v.buscas_dia < 0 || v.buscas_dia > 500 || !Number.isInteger(v.importacoes_dia) || v.importacoes_dia < 0 || v.importacoes_dia > 1000) return toast('Use números inteiros: até 500 buscas e até 1000 lojas por dia.');
+    if (!(v.confianca_min >= 0.6 && v.confianca_min <= 0.99)) return toast('A confiança vai de 60% a 99%.');
+    try { await SB.upd('leads_config', { id: 1 }, { ...v, atualizado_em: new Date().toISOString() }); await API.recarregarCRM(); renderApp(); toast('Limites salvos.'); } catch (e) { toast(msgErro(e)); }
+  }
+});
+Object.assign(chgs, { 'leads-novas': e => { const b = buscaLeads(); b.soNovas = e.checked; b.ver = LEADS_PAG; renderApp(); } });
+let tLd = null;
+document.addEventListener('input', ev => {
+  const t = ev.target; if (!t.dataset || !ui.leads) return;
+  if (t.dataset.ld === 'cidade') ui.leads.cidade = t.value;
+  if (t.id === 'ldFiltro') { ui.leads.filtro = t.value; ui.leads.ver = LEADS_PAG; clearTimeout(tLd); tLd = setTimeout(() => { renderApp(); const i = $('#ldFiltro'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 300); }
+});
+document.addEventListener('change', ev => {
+  const t = ev.target; if (!t.dataset || !ui.leads) return; const b = ui.leads;
+  if (t.dataset.ld === 'uf') { b.uf = t.value; const d = $('#ldCidades'); if (d) d.innerHTML = opcoesCidade(b.uf); carregarCidades(b.uf); }
+  if (t.dataset.ldn) b.nichos[t.dataset.ldn] = t.checked;
+  if (t.dataset.lds) { b.sel[t.dataset.lds] = t.checked; const n = leadsMarcados(b).length, x = $('#ldMarcadas'), i = $('[data-act=leads-importar]'), z = $('[data-act=leads-nenhuma]'); if (x) x.textContent = marcadasTxt(n); if (i) i.disabled = !n; if (z) z.disabled = !n; }
+});
+document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.id === 'ld-cidade') { ev.preventDefault(); acts['leads-buscar'](); } });
 
 /* ---------- Ficha do candidato ("Trabalhe conosco" e a ficha do RH) ----------
    Uma definição só para o formulário da página inicial (em etapas) e para a ficha que o RH abre e completa.
@@ -4503,9 +4641,10 @@ async function carregarCRM() {
   if (papelAtual() === 'representante') { state.crm = { prospects: [], ligacoes: [], orcamentos: [] }; return carregarOrcs(); }     // representante: só os orçamentos dele
   if (!['admin', 'vendedor'].includes(papelAtual())) { state.crm = { prospects: [], ligacoes: [] }; return; }
   try {
-    const [pr, lg, eq, fora, regs] = await Promise.all([selTudo('prospects', 'select=*&order=atualizado_em.desc,id.asc'), selTudo('ligacoes', 'select=*&order=feita_em.desc,id.asc'), SB.rpc('nomes_da_equipe').catch(() => []),
-      SB.rpc('lojas_de_outra_regiao').catch(() => []), SB.sel('vendas_regioes', 'select=*&order=uf.asc,ddd.asc').catch(() => [])]);
-    state.crm = { prospects: pr, ligacoes: lg, equipe: eq || [], fora: fora || [], regioes: regs || [], orcamentos: [] };
+    const [pr, lg, eq, fora, regs, lcfg, lbus, lsal] = await Promise.all([selTudo('prospects', 'select=*&order=atualizado_em.desc,id.asc'), selTudo('ligacoes', 'select=*&order=feita_em.desc,id.asc'), SB.rpc('nomes_da_equipe').catch(() => []),
+      SB.rpc('lojas_de_outra_regiao').catch(() => []), SB.sel('vendas_regioes', 'select=*&order=uf.asc,ddd.asc').catch(() => []),
+      SB.sel('leads_config').catch(() => []), papelAtual() === 'admin' ? selTudo('leads_buscas', 'select=*&order=em.desc,id.asc').catch(() => []) : [], SB.rpc('leads_meu_saldo').catch(() => null)]);      // busca de leads (atualização 27)
+    state.crm = { prospects: pr, ligacoes: lg, equipe: eq || [], fora: fora || [], regioes: regs || [], leads: { config: (lcfg || [])[0] || null, buscas: lbus || [], saldo: lsal }, orcamentos: [] };
   } catch (e) {
     if (e.rede) throw e;
     state.crm = { prospects: [], ligacoes: [], orcamentos: [], indisponivel: /PGRST205|42P01|does not exist|schema cache/i.test((e.code || '') + ' ' + e.message) };
@@ -4813,6 +4952,7 @@ const NUCLEO = {
   async tgSalvar(id, campos) { if (campos === null) await SB.del('tg_destinos', { id }); else await SB.upd('tg_destinos', { id }, campos); await carregarTG(); },
   async registrarLigacao(d) { const r = await SB.rpc('registrar_ligacao', { p: d }); await carregarCRM(); return r; },
   async salvarProspect(id, campos) { const r = await SB.rpc('salvar_prospect', { p_id: id, p: campos }); await carregarCRM(); return r || {}; },
+  async recarregarCRM() { await carregarCRM(); },
   async apagarLigacao(id) { await SB.del('ligacoes', { id }); await carregarCRM(); },
   async apagarProspect(id) { await SB.del('prospects', { id }); await carregarCRM(); },
   async salvarRegioes(lista) {                                       // administração: grava as regiões da tela (apaga as que saíram)

@@ -113,7 +113,7 @@ function voltarSite() {
 }
 function entrarComo(u) {
   sessao = u.id;
-  ui.erro = ''; ui.galBusca = ''; ui.galCat = ''; ui.view = NAV[u.papel][0][0]; ui.pedido = null; ui.orcEd = null; ui.orcLista = null; ui.carrinho = null; ui.checkout = null; ui.acesso = null; renderApp(); scrollTo(0, 0);
+  ui.erro = ''; ui.galBusca = ''; ui.galCat = ''; ui.view = NAV[u.papel][0][0]; ui.ligTela = ''; ui.leads = null; ui.pedido = null; ui.orcEd = null; ui.orcLista = null; ui.carrinho = null; ui.checkout = null; ui.acesso = null; renderApp(); scrollTo(0, 0);
 }
 
 function renderApp() {
@@ -600,7 +600,7 @@ const acts = {
     if (a !== b) { ui.drawer.erro = 'As duas senhas não estão iguais.'; return renderDrawer(); }
     try { await SB.trocarSenha(a); fecharDrawer(); toast('Senha trocada.'); } catch (err) { ui.drawer.erro = msgErro(err); renderDrawer(); }
   },
-  'nav': e => { ui.view = e.dataset.view; ui.acesso = null; try { sessionStorage.setItem('jcn-tela', ui.view); } catch (err) { } renderApp(); scrollTo(0, 0); if (ui.view === 'ligacoes') irRetornos(); },
+  'nav': e => { ui.view = e.dataset.view; ui.ligTela = ''; ui.acesso = null; try { sessionStorage.setItem('jcn-tela', ui.view); } catch (err) { } renderApp(); scrollTo(0, 0); if (ui.view === 'ligacoes') irRetornos(); },
   'fechar': fecharDrawer,
   'fundo': (e, ev) => { if (ev.target === e) fecharDrawer(); },
   'fechar-viewer': () => { const v = $('.viewer'); if (v) v.remove(); },
