@@ -141,9 +141,10 @@ async function carregarCRM() {
   if (papelAtual() === 'representante') { state.crm = { prospects: [], ligacoes: [], orcamentos: [] }; return carregarOrcs(); }     // representante: só os orçamentos dele
   if (!['admin', 'vendedor'].includes(papelAtual())) { state.crm = { prospects: [], ligacoes: [] }; return; }
   try {
-    const [pr, lg, eq, fora, regs] = await Promise.all([selTudo('prospects', 'select=*&order=atualizado_em.desc,id.asc'), selTudo('ligacoes', 'select=*&order=feita_em.desc,id.asc'), SB.rpc('nomes_da_equipe').catch(() => []),
-      SB.rpc('lojas_de_outra_regiao').catch(() => []), SB.sel('vendas_regioes', 'select=*&order=uf.asc,ddd.asc').catch(() => [])]);
-    state.crm = { prospects: pr, ligacoes: lg, equipe: eq || [], fora: fora || [], regioes: regs || [], orcamentos: [] };
+    const [pr, lg, eq, fora, regs, lcfg, lbus, lsal] = await Promise.all([selTudo('prospects', 'select=*&order=atualizado_em.desc,id.asc'), selTudo('ligacoes', 'select=*&order=feita_em.desc,id.asc'), SB.rpc('nomes_da_equipe').catch(() => []),
+      SB.rpc('lojas_de_outra_regiao').catch(() => []), SB.sel('vendas_regioes', 'select=*&order=uf.asc,ddd.asc').catch(() => []),
+      SB.sel('leads_config').catch(() => []), papelAtual() === 'admin' ? selTudo('leads_buscas', 'select=*&order=em.desc,id.asc').catch(() => []) : [], SB.rpc('leads_meu_saldo').catch(() => null)]);      // busca de leads (atualização 27)
+    state.crm = { prospects: pr, ligacoes: lg, equipe: eq || [], fora: fora || [], regioes: regs || [], leads: { config: (lcfg || [])[0] || null, buscas: lbus || [], saldo: lsal }, orcamentos: [] };
   } catch (e) {
     if (e.rede) throw e;
     state.crm = { prospects: [], ligacoes: [], orcamentos: [], indisponivel: /PGRST205|42P01|does not exist|schema cache/i.test((e.code || '') + ' ' + e.message) };
@@ -451,6 +452,7 @@ const NUCLEO = {
   async tgSalvar(id, campos) { if (campos === null) await SB.del('tg_destinos', { id }); else await SB.upd('tg_destinos', { id }, campos); await carregarTG(); },
   async registrarLigacao(d) { const r = await SB.rpc('registrar_ligacao', { p: d }); await carregarCRM(); return r; },
   async salvarProspect(id, campos) { const r = await SB.rpc('salvar_prospect', { p_id: id, p: campos }); await carregarCRM(); return r || {}; },
+  async recarregarCRM() { await carregarCRM(); },
   async apagarLigacao(id) { await SB.del('ligacoes', { id }); await carregarCRM(); },
   async apagarProspect(id) { await SB.del('prospects', { id }); await carregarCRM(); },
   async salvarRegioes(lista) {                                       // administração: grava as regiões da tela (apaga as que saíram)

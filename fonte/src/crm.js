@@ -55,12 +55,14 @@ const orcLink = l => orcs().filter(o => o.ligacao_id === l.id).map(o => `<div cl
 
 /* ---------- tela: Ligações ---------- */
 function vLigacoes(u) {
+  if (ui.ligTela === 'leads' && leadsOk()) return vLeads(u);
   const d = ui.lig || (ui.lig = novaLig()), adm = u.papel === 'admin', ja = crm().prospects.find(p => p.telefone === soDig(d.telefone).replace(/^55(?=\d{10,11}$)/, ''));
   const soMeus = !adm, ret = retornosPendentes(u, soMeus), hoje = hojeISO();
   const minhas = crm().ligacoes.filter(l => adm || l.vendedor_id === u.id).slice(0, 40);
   const hojeN = crm().ligacoes.filter(l => l.vendedor_id === u.id && diaDe(l.feita_em) === hoje).length;
   const campo = (k, t, extra = '') => `<label class="field"><span>${t}</span><input id="lg-${k}" data-lg="${k}" value="${esc(d[k])}" ${extra}></label>`;
   return `<h1>Ligações</h1><p class="sub">Registre cada ligação. A loja entra sozinha na base de possíveis clientes. ${!adm && regiaoDe(u.id) ? `Se ela for da região de outra vendedora, o retorno vai para ela e a ligação fica no seu nome. Sua região: ${esc(regiaoDe(u.id))}. ` : ''}Você fez ${hojeN} ${hojeN === 1 ? 'ligação' : 'ligações'} hoje.</p>
+  ${abasLig()}
   ${avisoCRM()}
   <div class="panel"><h2>Registrar ligação</h2>
     <div class="grid3">${campo('telefone', 'Telefone da loja (com DDD)', 'inputmode="tel" autocomplete="off" placeholder="(17) 99999-9999"')}${campo('loja', 'Nome da loja')}${campo('comprador', 'Nome do comprador')}</div>
@@ -95,6 +97,7 @@ function filtrarProspects() {
   const q = f.busca.trim().toLowerCase(), qd = soDig(f.busca), hoje = hojeISO();
   return crm().prospects.filter(p => (!f.uf || p.uf === f.uf) && (!f.cidade || p.cidade.toLowerCase() === f.cidade.toLowerCase()) && (!f.situacao || p.situacao === f.situacao)
     && (!f.vendedor || (f.vendedor === 'sem' ? !p.vendedora_id : p.vendedora_id === f.vendedor))
+    && (!f.origem || (f.origem === 'leads') === ehLead(p))
     && (!f.retorno || (p.proximo_contato && p.proximo_contato <= hoje))
     && (!q || (p.loja + ' ' + (p.comprador || '') + ' ' + p.cidade + ' ' + (p.email || '')).toLowerCase().includes(q) || (qd.length >= 4 && p.telefone.includes(qd))));
 }
@@ -113,12 +116,13 @@ function vClientes(u) {
     <select class="inp" style="width:auto" data-chg="pc-f" data-k="cidade" aria-label="Cidade"><option value="">Todas as cidades</option>${cidades.map(x => `<option ${x === f.cidade ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
     <select class="inp" style="width:auto" data-chg="pc-f" data-k="situacao" aria-label="Situação"><option value="">Todas as situações</option>${Object.entries(SITUACOES).map(([k, [t]]) => `<option value="${k}" ${k === f.situacao ? 'selected' : ''}>${t}</option>`).join('')}</select>
     ${adm ? `<select class="inp" style="width:auto" data-chg="pc-f" data-k="vendedor" aria-label="Vendedora da região"><option value="">Todas as regiões</option>${vends.map(x => `<option value="${esc(x.id)}" ${x.id === f.vendedor ? 'selected' : ''}>Região de ${esc(x.nome)}</option>`).join('')}<option value="sem" ${f.vendedor === 'sem' ? 'selected' : ''}>Sem região</option></select>` : ''}
+    ${todos.some(ehLead) ? `<select class="inp" style="width:auto" data-chg="pc-f" data-k="origem" aria-label="Origem"><option value="">Todas as origens</option><option value="leads" ${f.origem === 'leads' ? 'selected' : ''}>Busca de leads</option><option value="outras" ${f.origem === 'outras' ? 'selected' : ''}>Cadastradas pela equipe</option></select>` : ''}
     <label class="check"><input type="checkbox" data-chg="pc-f" data-k="retorno" ${f.retorno ? 'checked' : ''}> Com retorno vencendo</label>
     <button class="btn ghost sm" data-act="pc-csv">Baixar planilha</button></div>
   <p class="note">${lista.length} de ${todos.length} ${todos.length === 1 ? 'loja' : 'lojas'}${porSit.length ? ' · ' + porSit.map(([k, n]) => `${SITUACOES[k][0]}: ${n}`).join(' · ') : ''}</p>
   ${porCidade.size > 1 ? `<div class="cidades">${[...porCidade.entries()].sort((a, b) => b[1] - a[1]).slice(0, 24).map(([c, n]) => `<button class="chip" data-act="pc-cidade" data-c="${esc(c)}">${esc(c)} <b>${n}</b></button>`).join('')}</div>` : ''}
   ${lista.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Loja</th><th>Telefone</th><th>Cidade</th>${adm ? '<th>Vendedora</th>' : ''}<th>Situação</th><th>Última ligação</th><th>Retornar</th><th class="num">Ligações</th></tr></thead><tbody>
-    ${lista.map(p => { const ls = ligDe(p.id); return `<tr><td><button class="linkbtn" data-act="abrir-prospect" data-id="${esc(p.id)}"><b>${esc(p.loja)}</b></button>${p.comprador ? `<div class="note">${esc(p.comprador)}</div>` : ''}</td>
+    ${lista.map(p => { const ls = ligDe(p.id); return `<tr><td><button class="linkbtn" data-act="abrir-prospect" data-id="${esc(p.id)}"><b>${esc(p.loja)}</b></button>${p.comprador ? `<div class="note">${esc(p.comprador)}</div>` : ''}${ehLead(p) ? `<div class="note">Busca de leads · ${esc(nichosTxt(p.nichos))} · ${dataBR(diaDe(p.importado_em))}</div>` : ''}</td>
       <td><a href="tel:+55${esc(p.telefone)}">${esc(telFmt(p.telefone))}</a> <a class="note" href="https://wa.me/55${esc(p.telefone)}" target="_blank" rel="noopener">WhatsApp</a></td>
       <td>${esc(p.cidade)}/${esc(p.uf)}</td>${adm ? `<td>${esc(donaDe(p))}</td>` : ''}<td>${chipRes(p.situacao)}</td>
       <td>${p.ultima_ligacao ? `${dataBR(diaDe(p.ultima_ligacao))}<div class="note">${esc(nomeVend((ls[0] || {}).vendedor_id))}</div>` : '—'}</td>
@@ -134,6 +138,7 @@ function dProspect(dr, u) {
   const ls = ligDe(p.id), adm = u.papel === 'admin';
   const campo = (k, t, extra = '') => `<label class="field"><span>${t}</span><input data-pd="${k}" value="${esc(d[k])}" ${extra}></label>`;
   return `<h2 class="dt">${esc(p.loja)}</h2><p class="note">${chipRes(p.situacao)} · ${esc(p.cidade)}/${esc(p.uf)} · cadastrada em ${dataBR(diaDe(p.criado_em))} por ${esc(nomeVend(p.criado_por))}${(crm().regioes || []).length ? ` · região: ${esc(donaDe(p))}` : ''}</p>
+  ${ehLead(p) ? `<p class="note">Origem: Busca de leads, importada em ${dataBR(diaDe(p.importado_em))} · ${esc(nichosTxt(p.nichos))}${p.endereco ? ` · ${esc(p.endereco)}` : ''} · <a href="${esc(mapaGoogle({ nome: p.loja, endereco: p.endereco }, p))}" target="_blank" rel="noopener">Ver no Google Maps</a></p>` : ''}
   <div class="bar"><a class="btn sm" href="tel:+55${esc(p.telefone)}">Ligar ${esc(telFmt(p.telefone))}</a><a class="btn ghost sm" href="https://wa.me/55${esc(p.telefone)}" target="_blank" rel="noopener">WhatsApp</a>
     <button class="btn ghost sm" data-act="lig-desta" data-id="${esc(p.id)}">Registrar nova ligação</button></div>
   <h3>Histórico (${ls.length} ${ls.length === 1 ? 'ligação' : 'ligações'})</h3>
@@ -172,7 +177,7 @@ function ligsDoRelatorio() {
 function vRelLig(u) {
   if (u.papel !== 'admin') return '';
   const r = ui.relLig || (ui.relLig = { per: 'semana', vendedor: '', resultado: '', cidade: '' }), [de, ate] = faixaLig(r.per), ls = ligsDoRelatorio(), hoje = hojeISO();
-  const lojasL = new Set(ls.map(l => l.prospect_id)), novos = crm().prospects.filter(p => { const d = diaDe(p.criado_em); return d >= de && d <= ate; });
+  const lojasL = new Set(ls.map(l => l.prospect_id)), novosT = crm().prospects.filter(p => { const d = diaDe(p.criado_em); return d >= de && d <= ate; }), novos = novosT.filter(p => !ehLead(p)), nLeads = novosT.length - novos.length;
   const conta = k => ls.filter(l => l.resultado === k).length, atras = retornosPendentes(u, false).filter(p => p.proximo_contato < hoje).length;
   const atend = ls.filter(l => !['nao_atendeu', 'numero_errado'].includes(l.resultado)).length;
   const tile = (rot, v, sub) => `<div class="tile"><span class="t-rot">${rot}</span><b class="t-val">${v}</b><span class="t-sub">${sub}</span></div>`;
@@ -196,7 +201,7 @@ function vRelLig(u) {
     ${tile('Atendidas', atend, `${pct(atend, ls.length)} das ligações`)}
     ${tile('Interessados', conta('interessado'), `${conta('retornar')} pediram retorno`)}
     ${tile('Viraram clientes', conta('cliente'), `${pct(conta('cliente'), lojasL.size)} das lojas contatadas`)}
-    ${tile('Lojas novas na base', novos.length, `${crm().prospects.length} no total`)}
+    ${tile('Lojas novas na base', novos.length, `${nLeads ? `mais ${nLeads} da busca de leads · ` : ''}${crm().prospects.length} no total`)}
     ${tile('Retornos atrasados', atras, 'de toda a equipe, hoje')}
   </div>
   ${dias.length > 1 ? `<div class="panel"><h2>Ligações por dia</h2><div class="barras">${porDia.map(([d, n]) => `<div class="bdia" title="${dataBR(d)}: ${n}"><span class="bn">${n || ''}</span><i style="height:${Math.round(n / maxD * 100)}%"></i><span class="bd">${d.slice(8)}/${d.slice(5, 7)}</span></div>`).join('')}</div></div>` : ''}
@@ -206,6 +211,7 @@ function vRelLig(u) {
   ${pc.size ? `<div class="panel" id="relCid"><h2>Por cidade</h2><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Cidade</th><th class="num">Ligações</th><th class="num">Lojas</th><th class="num">Interessados</th><th class="num">Viraram clientes</th></tr></thead><tbody>
     ${[...pc.entries()].sort((a, b) => b[1].n - a[1].n).map(([c, o]) => `<tr><td>${esc(c)}</td><td class="num">${o.n}</td><td class="num">${o.lojas.size}</td><td class="num">${o.int}</td><td class="num">${o.cli}</td></tr>`).join('')}
   </tbody></table></div></div>` : ''}
+  ${relLeads(de, ate, r)}
   ${relOrcs(de, ate, r)}
   <div class="panel" id="relLista"><h2>Todas as ligações do período (${ls.length})</h2>
     ${ls.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Data</th><th>Loja</th><th>Cidade</th><th>Vendedor</th><th>Resultado</th><th>Tratativa</th></tr></thead><tbody>${ls.slice(0, 300).map(l => linhaLig(l, true)).join('')}</tbody></table></div>${ls.length > 300 ? '<p class="note">Mostrando as 300 mais recentes. A planilha traz todas.</p>' : ''}` : '<p class="note" style="margin:0">Nenhuma ligação neste período.</p>'}</div>`;
@@ -222,7 +228,7 @@ function baixarCSV(nome, linhas) {
 Object.assign(acts, {
   'lig-limpar': () => { ui.lig = novaLig(); ui.ligErro = ''; renderApp(); },
   'lig-usar': e => { const p = prospectDe(e.dataset.id); if (!p) return; Object.assign(ui.lig, { loja: p.loja, comprador: p.comprador || '', cidade: p.cidade, uf: p.uf, email: p.email || '' }); renderApp(); const t = $('#lg-tratativa'); if (t) t.focus(); },
-  'lig-desta': e => { const p = prospectDe(e.dataset.id); if (!p) return; ui.lig = { ...novaLig(), telefone: telFmt(p.telefone), loja: p.loja, comprador: p.comprador || '', cidade: p.cidade, uf: p.uf, email: p.email || '' }; ui.ligErro = ''; fecharDrawer(); ui.view = 'ligacoes'; renderApp(); scrollTo(0, 0); const t = $('#lg-tratativa'); if (t) t.focus(); },
+  'lig-desta': e => { const p = prospectDe(e.dataset.id); if (!p) return; ui.lig = { ...novaLig(), telefone: telFmt(p.telefone), loja: p.loja, comprador: p.comprador || '', cidade: p.cidade, uf: p.uf, email: p.email || '' }; ui.ligErro = ''; fecharDrawer(); ui.view = 'ligacoes'; ui.ligTela = ''; renderApp(); scrollTo(0, 0); const t = $('#lg-tratativa'); if (t) t.focus(); },
   'lig-salvar': async () => {
     const u = eu(); if (!podeCRM(u) || ui.ocupado) return;
     const d = ui.lig, tel = soDig(d.telefone).replace(/^55(?=\d{10,11}$)/, ''), erro = m => { ui.ligErro = m; renderApp(); const x = $('#lgErro'); if (x) x.scrollIntoView({ block: 'center' }); };
@@ -261,8 +267,8 @@ Object.assign(acts, {
   'prospect-apagar': async () => { if (eu().papel !== 'admin') return; const id = ui.drawer.id; try { await API.apagarProspect(id); fecharDrawer(); renderApp(); toast('Loja apagada da base.'); } catch (err) { toast(msgErro(err)); } },
   'lig-apagar': async e => { if (eu().papel !== 'admin') return; try { await API.apagarLigacao(e.dataset.id); refresh(); toast('Ligação apagada.'); } catch (err) { toast(msgErro(err)); } },
   'pc-cidade': e => { const [c, uf] = e.dataset.c.split('/'); Object.assign(ui.pcF, { cidade: c, uf }); renderApp(); },
-  'pc-csv': () => baixarCSV('possiveis-clientes.csv', [['Loja', 'Comprador', 'Telefone', 'E-mail', 'Cidade', 'UF', 'Vendedora da região', 'Situação', 'Última ligação', 'Último vendedor', 'Última tratativa', 'Retornar em', 'Ligações', 'Observações']]
-    .concat(filtrarProspects().map(p => { const l = ligDe(p.id)[0] || {}; return [p.loja, p.comprador, telFmt(p.telefone), p.email, p.cidade, p.uf, donaDe(p), SITUACOES[p.situacao][0], p.ultima_ligacao ? dataBR(diaDe(p.ultima_ligacao)) : '', l.vendedor_id ? nomeVend(l.vendedor_id) : '', l.tratativa, p.proximo_contato ? dataBR(p.proximo_contato) : '', ligDe(p.id).length, p.observacoes]; }))),
+  'pc-csv': () => baixarCSV('possiveis-clientes.csv', [['Loja', 'Comprador', 'Telefone', 'E-mail', 'Cidade', 'UF', 'Vendedora da região', 'Situação', 'Última ligação', 'Último vendedor', 'Última tratativa', 'Retornar em', 'Ligações', 'Observações', 'Origem', 'Nichos', 'Endereço']]
+    .concat(filtrarProspects().map(p => { const l = ligDe(p.id)[0] || {}; return [p.loja, p.comprador, telFmt(p.telefone), p.email, p.cidade, p.uf, donaDe(p), SITUACOES[p.situacao][0], p.ultima_ligacao ? dataBR(diaDe(p.ultima_ligacao)) : '', l.vendedor_id ? nomeVend(l.vendedor_id) : '', l.tratativa, p.proximo_contato ? dataBR(p.proximo_contato) : '', ligDe(p.id).length, p.observacoes, ehLead(p) ? 'Busca de leads' : '', nichosTxt(p.nichos), p.endereco]; }))),
   'rel-csv': () => baixarCSV('ligacoes.csv', [['Data', 'Hora', 'Vendedor', 'Loja', 'Comprador', 'Telefone', 'Cidade', 'UF', 'Resultado', 'Tratativa', 'Retornar em']]
     .concat(ligsDoRelatorio().map(l => { const p = prospectDe(l.prospect_id) || {}; return [dataBR(diaDe(l.feita_em)), horaDe(l.feita_em), nomeVend(l.vendedor_id), p.loja, p.comprador, telFmt(p.telefone || ''), p.cidade, p.uf, RESULTADOS[l.resultado][0], l.tratativa, l.retornar_em ? dataBR(l.retornar_em) : '']; })))
 });
