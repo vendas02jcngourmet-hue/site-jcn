@@ -44,12 +44,14 @@ function previaLeads(b, adm) {
       <button class="btn ghost sm" data-act="leads-todas">Marcar as que aparecem</button><button class="btn ghost sm" data-act="leads-nenhuma" ${n ? '' : 'disabled'}>Desmarcar todas</button></div>
     ${pag.length ? `<div class="tbl-wrap"><table class="tbl tbl-leads"><thead><tr><th><span class="so-leitor">Marcar</span></th><th>Loja</th><th>Telefone</th><th>Cidade</th><th>Endereço</th><th>Nicho</th><th>Avaliação</th></tr></thead><tbody>
       ${pag.map(l => `<tr class="${l.repetida ? 'ja-tem' : ''}"><td><input type="checkbox" data-lds="${esc(l.id)}" aria-label="Marcar ${esc(l.nome)}" ${l.repetida ? 'disabled' : b.sel[l.id] ? 'checked' : ''}></td>
-        <td><b>${esc(l.nome)}</b>${l.repetida ? '<div><span class="chip warn">já está na lista</span></div>' : ''}</td><td style="white-space:nowrap">${esc(telFmt(l.telefone))}</td><td>${esc(r.cidade)}/${esc(r.uf)}</td><td>${esc(l.endereco || '—')}</td><td>${esc(nichosTxt(l.nichos))}</td>
+        <td><b>${esc(l.nome)}</b>${l.repetida ? `<div><span class="chip warn">já está na lista</span>${l.pid ? ` <button class="linkbtn" data-act="abrir-prospect" data-id="${esc(l.pid)}">Abrir o cliente</button>` : ''}</div>` : ''}</td><td style="white-space:nowrap">${esc(telFmt(l.telefone))}</td><td>${esc(r.cidade)}/${esc(r.uf)}</td><td>${esc(l.endereco || '—')}</td><td>${esc(nichosTxt(l.nichos))}</td>
         <td><a href="${esc(mapaGoogle(l, r))}" target="_blank" rel="noopener">Ver no Google Maps</a></td></tr>`).join('')}</tbody></table></div>` : '<p class="note">Nenhuma loja com este filtro.</p>'}
     ${vis.length > pag.length ? `<div class="bar" style="margin:12px 0 0"><button class="btn ghost sm" data-act="leads-mais">Mostrar mais ${Math.min(LEADS_PAG, vis.length - pag.length)}</button><span class="note">Mostrando ${pag.length} de ${vis.length}.</span></div>` : ''}
     <div class="bar leads-acao"><button class="btn" data-act="leads-importar" ${n && !b.ocupado ? '' : 'disabled'}>${b.ocupado === 'importar' ? 'Puxando…' : adm ? 'Puxar para a dona da região' : 'Puxar para minhas ligações'}</button><span class="note" id="ldMarcadas">${marcadasTxt(n)}</span></div>
     <p class="note" style="margin:10px 0 0">Dados: Overture Maps Foundation, overturemaps.org (base aberta).</p></div>`;
 }
+// a loja que já está na lista (telefone ou nome e cidade) vem travada, com o atalho para abrir o cliente
+function marcarRepetidas(r) { r.lojas.forEach(l => { const p = lojaDoTel(l.telefone) || lojaDoNome(l.nome, r.cidade, r.uf); if (p) { l.repetida = true; l.pid = p.id; } }); }
 const marcadasTxt = n => n ? `${n} ${n === 1 ? 'loja marcada' : 'lojas marcadas'}` : 'Nenhuma loja marcada';
 // cidades do estado escolhido, para completar enquanto digita (município e DDD ficam no banco)
 const cidadesUF = {};
@@ -65,13 +67,13 @@ function relLeads(de, ate, r) {
   if (!leadsOk()) return '';
   const L = crm().leads, dentro = d => d >= de && d <= ate, quemV = id => !r.vendedor || id === r.vendedor;
   const imp = crm().prospects.filter(p => ehLead(p) && dentro(diaDe(p.importado_em)) && (!r.cidade || p.cidade + '/' + p.uf === r.cidade)), leads = new Set(crm().prospects.filter(ehLead).map(p => p.id));
-  const ls = ligsDoRelatorio().filter(l => leads.has(l.prospect_id)), ids = [...new Set(ls.map(l => l.vendedor_id).concat(imp.map(p => p.vendedora_id)))].filter(id => id && quemV(id));
-  const linha = (nome, x, n) => `<tr><td><b>${esc(nome)}</b></td><td class="num">${n}</td><td class="num">${new Set(x.map(l => l.prospect_id)).size}</td><td class="num"><b>${x.length}</b></td>${Object.keys(RESULTADOS).map(k => `<td class="num">${x.filter(l => l.resultado === k).length}</td>`).join('')}<td class="num">${x.length ? Math.round(x.filter(l => l.resultado === 'numero_errado').length / x.length * 100) + '%' : '—'}</td></tr>`;
+  const { clientes, ligs } = dadosRelatorio(), ls = ligs.filter(l => leads.has(l.prospect_id)), cl = clientes.filter(l => leads.has(l.prospect_id)), ids = [...new Set(ls.map(l => l.vendedor_id).concat(imp.map(p => p.vendedora_id)))].filter(id => id && quemV(id));
+  const linha = (nome, x, y, n) => `<tr><td><b>${esc(nome)}</b></td><td class="num">${n}</td><td class="num">${new Set(x.map(l => l.prospect_id)).size}</td><td class="num"><b>${x.length}</b></td>${Object.keys(RESULTADOS).map(k => `<td class="num">${y.filter(l => l.resultado === k).length}</td>`).join('')}<td class="num">${y.length ? Math.round(y.filter(l => l.resultado === 'numero_errado').length / y.length * 100) + '%' : '—'}</td></tr>`;
   const bs = L.buscas.filter(b => dentro(b.dia) && quemV(b.usuario_id) && (!r.cidade || b.cidade.toLowerCase() + '/' + b.uf === r.cidade.slice(0, -3).toLowerCase() + r.cidade.slice(-3))), g = L.config;
   return `<div class="panel" id="relLeads"><h2>Lojas da Busca de leads: resultado das ligações</h2>
-    <p class="note" style="margin:0 0 10px">Só ligações feitas para lojas com origem "Busca de leads", no período e nos filtros acima. "Número errado %" mostra se os telefones da base são bons.</p>
+    <p class="note" style="margin:0 0 10px">Só ligações feitas para lojas com origem "Busca de leads", no período e nos filtros acima. "Ligações" conta todas; nos resultados, cada loja conta uma vez, pela ligação mais recente. "Número errado %" mostra se os telefones da base são bons.</p>
     ${ids.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Vendedora</th><th class="num">Lojas importadas</th><th class="num">Lojas ligadas</th><th class="num">Ligações</th>${Object.values(RESULTADOS).map(([t]) => `<th class="num">${t}</th>`).join('')}<th class="num">Número errado %</th></tr></thead><tbody>
-      ${ids.map(id => linha(nomeVend(id), ls.filter(l => l.vendedor_id === id), imp.filter(p => p.vendedora_id === id).length)).join('')}${ids.length > 1 ? linha('Total', ls.filter(l => quemV(l.vendedor_id)), imp.filter(p => ids.includes(p.vendedora_id)).length) : ''}</tbody></table></div>` : '<p class="note" style="margin:0">Nenhuma loja importada ou ligada neste período.</p>'}
+      ${ids.map(id => linha(nomeVend(id), ls.filter(l => l.vendedor_id === id), cl.filter(l => l.vendedor_id === id), imp.filter(p => p.vendedora_id === id).length)).join('')}${ids.length > 1 ? linha('Total', ls, cl, imp.filter(p => ids.includes(p.vendedora_id)).length) : ''}</tbody></table></div>` : '<p class="note" style="margin:0">Nenhuma loja importada ou ligada neste período.</p>'}
     <h3>Buscas feitas (${bs.length})</h3>
     ${bs.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Quando</th><th>Quem</th><th>Cidade</th><th>Nichos</th><th class="num">Encontradas</th><th class="num">Importadas</th></tr></thead><tbody>${bs.slice(0, 200).map(b => `<tr><td>${dataBR(b.dia)} ${horaDe(b.em)}</td><td>${esc(nomeVend(b.usuario_id))}</td><td>${esc(b.cidade)}/${esc(b.uf)}</td><td>${esc(nichosTxt(b.nichos))}</td><td class="num">${b.encontradas}</td><td class="num">${b.importadas}</td></tr>`).join('')}</tbody></table></div>` : '<p class="note" style="margin:0">Nenhuma busca neste período.</p>'}
     <h3>Limites por vendedora</h3>
@@ -87,7 +89,7 @@ Object.assign(acts, {
     if (b.cidade.trim().length < 2) { b.erro = 'Informe a cidade.'; return renderApp(); }
     if (!nichos.length) { b.erro = 'Marque pelo menos um nicho.'; return renderApp(); }
     Object.assign(b, { erro: '', r: null, sel: {}, filtro: '', ver: LEADS_PAG, ocupado: 'buscar' }); renderApp();
-    try { b.r = await SB.funcao('buscar-leads', { acao: 'buscar', cidade: b.cidade.trim(), uf: b.uf, nichos }); b.cidade = b.r.cidade; crm().leads.saldo = b.r.saldo; }
+    try { b.r = await SB.funcao('buscar-leads', { acao: 'buscar', cidade: b.cidade.trim(), uf: b.uf, nichos }); b.cidade = b.r.cidade; marcarRepetidas(b.r); crm().leads.saldo = b.r.saldo; }
     catch (e) { b.erro = msgErro(e); }
     b.ocupado = ''; if (ui.view === 'ligacoes') renderApp(); const p = $('#leadsPrevia'); if (p) p.scrollIntoView({ block: 'start' });
   },
@@ -103,7 +105,7 @@ Object.assign(acts, {
     b.ocupado = 'importar'; b.erro = ''; renderApp();
     try {
       const r = await SB.funcao('buscar-leads', { acao: 'importar', busca: b.r.busca, ids: ms.map(l => l.id) });
-      ms.forEach(l => { l.repetida = true; }); b.sel = {}; await API.recarregarCRM(); if (crm().leads) crm().leads.saldo = r.saldo;
+      ms.forEach(l => { l.repetida = true; }); b.sel = {}; await API.recarregarCRM(); marcarRepetidas(b.r); if (crm().leads) crm().leads.saldo = r.saldo;
       toast(`${r.importadas} ${r.importadas === 1 ? 'loja entrou' : 'lojas entraram'} em Possíveis clientes${eu().papel === 'admin' && r.dona ? ' de ' + r.dona : ''}.${r.repetidas ? ` ${r.repetidas} já ${r.repetidas === 1 ? 'estava' : 'estavam'} na lista.` : ''}`);
     } catch (e) { b.erro = msgErro(e); toast(b.erro); }
     b.ocupado = ''; if (ui.view === 'ligacoes') renderApp();
