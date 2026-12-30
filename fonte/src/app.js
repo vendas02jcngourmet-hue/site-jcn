@@ -496,13 +496,14 @@ function vUsuarios() {
   <div class="bar"><span class="grow"></span><button class="btn" data-act="user-novo">Novo usuário</button></div>
   <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Nome</th><th>E-mail ou login</th><th>Perfil</th><th>Empresa</th><th>Ativo</th><th></th></tr></thead><tbody>
   ${state.usuarios.map(u => { const nl = u.papel === 'representante' ? Object.keys(u.liberados || {}).length : 0; return `<tr><td><b>${esc(u.nome)}</b>${u.contato ? `<br><span class="note">${esc(u.contato)}</span>` : ''}</td><td>${esc(u.papel === 'ecommerce' ? u.login : u.email || '')}</td>
-    <td>${chip([PAPEIS[u.papel], u.papel === 'admin' ? 'info' : ''])}${u.papel === 'representante' ? `<br><span class="note">${nl ? nl + (nl > 1 ? ' produtos liberados' : ' produto liberado') : 'tabela inteira'}</span>` : ''}</td><td>${esc(u.empresa)}</td>
+    <td>${chip([PAPEIS[u.papel], u.papel === 'admin' ? 'info' : ''])}${u.papel === 'representante' ? `<br><span class="note">${nl ? nl + (nl > 1 ? ' produtos liberados' : ' produto liberado') : 'tabela inteira'}</span>` : ''}${u.podeEcom && podeTerEcom(u.papel) ? '<br><span class="note">usa a tabela E-commerce</span>' : ''}</td><td>${esc(u.empresa)}</td>
     <td><input type="checkbox" class="toggle" data-act="toggle-user" data-id="${esc(u.id)}" ${u.ativo ? 'checked' : ''} ${u.id === sessao ? 'disabled' : ''} aria-label="${esc(u.nome)} ativo"></td>
     <td><div class="bar" style="margin:0;flex-wrap:nowrap"><button class="btn ghost sm" data-act="user-editar" data-id="${esc(u.id)}" aria-label="Editar ${esc(u.nome)}">Editar</button>
     ${u.id === sessao ? '' : `<button class="btn ghost sm" data-act="user-senha" data-id="${esc(u.id)}" data-confirm="Confirmar: gerar senha nova">Nova senha</button>`}</div></td></tr>`; }).join('')}
   </tbody></table></div>
   <p class="note" style="margin:10px 0 0">As lojas de e-commerce são criadas em Contas e-commerce, com login, senha e produtos liberados. O Editar de uma loja abre a conta dela.</p>`;
 }
+const podeTerEcom = papel => papel === 'admin' || papel === 'vendedor';          // tabela E-commerce do orçamento (atualização 28)
 // criar e editar um usuário da equipe; no representante, os produtos e valores dele (igual à conta de e-commerce)
 function dUsuario(d) {
   const novo = !d.id, euMesmo = d.id === sessao, rep = d.papel === 'representante';
@@ -518,6 +519,7 @@ function dUsuario(d) {
       <span class="note">${novo ? 'Você define a senha inicial e passa para a pessoa, que troca no primeiro acesso.' : euMesmo ? 'Esta é a sua conta: o perfil e o "ativo" não mudam por aqui.' : 'Trocando o e-mail, a pessoa passa a entrar com o e-mail novo.'}</span></div>
   </div>
   ${rep ? painelLiberados(d, 'rep') : ''}
+  ${podeTerEcom(d.papel) ? `<label class="check"><input type="checkbox" id="nuEcom" data-f="podeEcom" ${d.podeEcom ? 'checked' : ''}>Pode usar E-commerce (tabela de preços)</label>` : ''}
   ${euMesmo ? '' : `<label class="check"><input type="checkbox" id="nuAtivo" data-f="ativo" ${d.ativo ? 'checked' : ''}>Usuário ativo (pode entrar no site)</label>`}
   <div class="foot"><button class="btn" data-act="user-add">${novo ? 'Criar usuário' : 'Salvar alterações'}</button><button class="btn ghost" data-act="fechar">Cancelar</button></div>`;
 }
@@ -574,8 +576,10 @@ function porNoPedido(id, q) {                                         // "Adicio
   const d = ui.orcEd && !fechadoOrc(ui.orcEd) ? ui.orcEd : (ui.orcEd = novoOrcEd());
   d.itens = d.itens.filter(i => i.produto_id || (i.descricao || '').trim());
   const ja = d.itens.find(i => i.produto_id === id);
-  if (ja) ja.quantidade = Math.min(9999, (+ja.quantidade || 0) + q); else d.itens.push({ produto_id: p.id, descricao: rotulo(p), codigo: p.codigo || '', quantidade: q, preco_unit: semTabela(d, 'oe') ? 0 : comPct(p.preco, pctOrc(d, 'oe')) });
+  if (ja) ja.quantidade = Math.min(9999, (+ja.quantidade || 0) + q); else d.itens.push({ produto_id: p.id, descricao: rotulo(p), codigo: p.codigo || '', quantidade: q, preco_unit: semTabela(d, 'oe') ? 0 : precoOrc(p, d, 'oe') });
 }
+// orçamento aberto na tabela E-commerce: produto de fora dela não entra pelo catálogo
+const foraDoOrcEcom = ids => { const d = ui.orcEd; if (!d || fechadoOrc(d) || !ehEcom(d)) return ''; const p = ids.map(prod).find(x => x && !ecom()[x.id]); return p ? avisoForaEcom(rotulo(p)) : ''; };
 const pedidoAberto = () => ui.drawer && state.pedidos.find(p => p.id === ui.drawer.id);
 const acts = {
   'abrir-login': e => abrirApp(e.dataset.portal),
@@ -684,6 +688,7 @@ const acts = {
   // catálogo e pedido
   'add-ao-pedido': e => {
     if (!(prod(e.dataset.id).preco > 0)) return toast('Este produto ainda não tem preço na tabela.');
+    const fe = foraDoOrcEcom([e.dataset.id]); if (fe) return toast(fe);
     porNoPedido(e.dataset.id, 1); renderApp(); toast(prod(e.dataset.id).nome + ' no orçamento. Abra Orçamentos para continuar.');
   },
   // ficha do produto e escolha da grelha
@@ -696,6 +701,7 @@ const acts = {
     const q = d.qtd || 1, nome = rotulo(o.p);
     const fo = d.forno ? fornosDe(o.p, d.ctx, u).find(f => f.p.id === d.forno) : null;       // um forno para cada fogão
     const itens = fo ? [o.p.id, fo.p.id] : [o.p.id];
+    const fe = d.ctx !== 'loja' && d.ctx !== 'site' ? foraDoOrcEcom(itens) : ''; if (fe) return toast(fe);
     if (d.ctx === 'loja') { const c = carrinho(); itens.forEach(id => { c[id] = Math.min(999, (c[id] || 0) + q); }); guardarCarrinho(); }
     else if (d.ctx === 'site') { const c = sacola(); itens.forEach(id => { c[id] = Math.min(999, (c[id] || 0) + q); }); guardarSacola(); }
     else itens.forEach(id => porNoPedido(id, q));
@@ -740,11 +746,11 @@ const acts = {
   'envio': e => { const p = pedidoAberto(); p.envio = e.dataset.s; salvar('pedidos'); refresh(); toast(e.dataset.s === 'enviado' ? 'Pedido marcado como enviado.' : 'Pedido liberado para expedição.'); },
   // usuários
   'toggle-user': e => { const eux = eu(), x = user(e.dataset.id); if (!x || !(eux.papel === 'admin' || (eux.papel === 'rh_admin' && ehRH(x.papel)) || (eux.papel === 'vendedor' && x.papel === 'ecommerce' && x.vendedorResp === eux.id))) { e.checked = !e.checked; return; } x.ativo = e.checked; salvar('usuarios'); },
-  'user-novo': () => { if (eu().papel !== 'admin') return; ui.acesso = null; ui.drawer = { tipo: 'usuario', desc: 0, draft: { id: '', nome: '', email: '', papel: 'vendedor', empresa: 'JCN Gourmet', contato: '', senhaNova: '', ativo: true, liberados: {} } }; renderDrawer(); },
+  'user-novo': () => { if (eu().papel !== 'admin') return; ui.acesso = null; ui.drawer = { tipo: 'usuario', desc: 0, draft: { id: '', nome: '', email: '', papel: 'vendedor', empresa: 'JCN Gourmet', contato: '', senhaNova: '', ativo: true, podeEcom: false, liberados: {} } }; renderDrawer(); },
   'user-editar': e => {
     const x = user(e.dataset.id); if (eu().papel !== 'admin' || !x) return;
     if (x.papel === 'ecommerce') return acts['editar-conta'](e);
-    ui.acesso = null; ui.drawer = { tipo: 'usuario', desc: 0, draft: { id: x.id, nome: x.nome, email: x.email || '', papel: x.papel, empresa: x.empresa || '', contato: x.contato || '', senhaNova: '', ativo: !!x.ativo, liberados: { ...(x.liberados || {}) } } }; renderDrawer();
+    ui.acesso = null; ui.drawer = { tipo: 'usuario', desc: 0, draft: { id: x.id, nome: x.nome, email: x.email || '', papel: x.papel, empresa: x.empresa || '', contato: x.contato || '', senhaNova: '', ativo: !!x.ativo, podeEcom: !!x.podeEcom, liberados: { ...(x.liberados || {}) } } }; renderDrawer();
   },
   'user-gerar': () => { if (!ui.drawer || ui.drawer.tipo !== 'usuario') return; ui.drawer.draft.senhaNova = gerarSenha(); renderDrawer(); },
   'user-add': async () => {
@@ -764,7 +770,7 @@ const acts = {
       if (!(v > 0)) return toast('Informe o valor de ' + p.nome + ' para o representante, ou desmarque o produto.');
       liberados[p.id] = v;
     }
-    const u = { nome, email, papel, empresa: (d.empresa || '').trim(), contato: (d.contato || '').trim(), ativo: euMesmo || !!d.ativo, liberados };
+    const u = { nome, email, papel, empresa: (d.empresa || '').trim(), contato: (d.contato || '').trim(), ativo: euMesmo || !!d.ativo, podeEcom: podeTerEcom(papel) && !!d.podeEcom, liberados };
     ui.ocupado = true; const bt = $('[data-act=user-add]'); if (bt) { bt.disabled = true; bt.textContent = 'Gravando…'; }
     try { await API.salvarUsuario(u, senha, antigo); }
     catch (err) { ui.ocupado = false; if (bt) { bt.disabled = false; bt.textContent = antigo ? 'Salvar alterações' : 'Criar usuário'; } return toast(msgErro(err)); }

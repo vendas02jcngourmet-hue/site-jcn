@@ -12,7 +12,7 @@ const orcsDe = pid => orcs().filter(o => o.prospect_id === pid);
 // o desconto não acumula e o orçamento antigo continua com o total que tinha até a condição ser trocada e salva de novo.
 const PIX_DESC = 5;
 const subtotalOrc = o => dinheiro((o.itens || []).reduce((s, i) => s + (Number(i.quantidade) || 0) * (Number(i.preco_unit) || 0), 0));
-const descPctOrc = o => Number(o.desconto_pct) > 0 ? PIX_DESC : 0;
+const descPctOrc = o => Number(o.desconto_pct) > 0 && !ehEcom(o) ? PIX_DESC : 0;
 const descontoOrc = o => dinheiro(subtotalOrc(o) * descPctOrc(o) / 100);
 const totalOrc = o => dinheiro(subtotalOrc(o) - descontoOrc(o));
 const totaisOrc = (d, onde) => `<div class="orc-totais" id="orcTotais-${onde}">${descPctOrc(d) ? `<p class="orc-linha">Subtotal <b id="orcSubtotal-${onde}">${brl(subtotalOrc(d))}</b></p>
@@ -20,12 +20,12 @@ const totaisOrc = (d, onde) => `<div class="orc-totais" id="orcTotais-${onde}">$
     <p class="orc-total">Total <b id="orcTotal-${onde}">${brl(totalOrc(d))}</b></p></div>`;
 // Fechado (atualização 26): não muda mais, nem para a administração; ela pode reabrir. O fechamento não gera pedido.
 const fechadoOrc = o => o.situacao === 'concluido' || !!o.pedido_id;
-const podeOrc = (o, u) => u && !(o.id && fechadoOrc(o)) && (u.papel === 'admin' || (['vendedor', 'representante'].includes(u.papel) && (!o.id || o.vendedor_id === u.id)));
+const podeOrc = (o, u) => u && !(o.id && fechadoOrc(o)) && !(o.id && o.tabela === 'ecommerce' && !podeEcom()) && (u.papel === 'admin' || (['vendedor', 'representante'].includes(u.papel) && (!o.id || o.vendedor_id === u.id)));
 const itemVazio = () => ({ produto_id: '', descricao: '', codigo: '', quantidade: 1, preco_unit: 0 });
 const novoOrc = pid => ({ id: '', prospect_id: pid || '', desconto_pct: 0, situacao: 'aberto', validade: somaDias(hojeISO(), 7), obs: '', motivo: '', motivo_detalhe: '', itens: [], aba: 'itens' });
 const rascunhoOrc = o => ({ id: o.id, numero: o.numero, prospect_id: o.prospect_id, ligacao_id: o.ligacao_id, vendedor_id: o.vendedor_id, criado_em: o.criado_em, situacao: o.situacao, validade: o.validade || '', obs: o.obs || '',
-  regiao: tabelaDoRascunho(o), desconto_pct: Number(o.desconto_pct) || 0,
-  motivo: o.motivo || '', motivo_detalhe: o.motivo_detalhe || '', itens: o.itens.length ? o.itens.map(i => ({ produto_id: i.produto_id || '', descricao: i.descricao, codigo: i.codigo || '', quantidade: i.quantidade, preco_unit: i.preco_unit, livre: !i.produto_id })) : [], aba: o.situacao === 'nao_concluido' ? 'motivo' : 'itens' });
+  regiao: tabelaDoRascunho(o), tabela: o.tabela || '', desconto_pct: Number(o.desconto_pct) || 0,
+  motivo: o.motivo || '', motivo_detalhe: o.motivo_detalhe || '', itens: o.itens.length ? o.itens.map(i => ({ produto_id: i.produto_id || '', descricao: i.descricao, codigo: i.codigo || '', quantidade: i.quantidade, preco_unit: i.preco_unit, livre: !i.produto_id, meta_semanal: !!i.meta_semanal, meta_por_nome: i.meta_por_nome || '', meta_em: i.meta_em || '' })) : [], aba: o.situacao === 'nao_concluido' ? 'motivo' : 'itens' });
 const chipOrc = k => chip(SIT_ORC[k] || [k, '']);
 const orcDraft = onde => onde === 'oe' ? ui.orcEd : onde === 'ped' ? ui.pedido : onde === 'lig' ? ui.lig && ui.lig.orc : ui.drawer && ui.drawer.tipo === 'orcamento' ? ui.drawer.draft : null;
 const redesenharOrc = onde => onde === 'lig' || onde === 'ped' || onde === 'oe' ? renderApp() : renderDrawer();
@@ -34,12 +34,22 @@ const redesenharOrc = onde => onde === 'lig' || onde === 'ped' || onde === 'oe' 
 // Representante com produtos escolhidos: os valores dele, sem tabela.
 const ufOrc = (d, onde) => onde === 'lig' ? String((ui.lig || {}).uf || '').trim().toUpperCase() : (d.cliente && ufDeCidade(d.cliente.cidade)) || ((d.cliente ? null : prospectDe(d.prospect_id)) || {}).uf || '';
 const segue = (d, r) => { const its = d.itens.filter(i => i.produto_id && prod(i.produto_id) && prod(i.produto_id).preco > 0); return its.length > 0 && its.every(i => Math.abs((+i.preco_unit || 0) - comPct(prod(i.produto_id).preco, r.pct)) < 0.005); };
+// Tabela E-commerce (atualização 28): preço fechado por produto, sem a % das regiões; só os produtos dela, só PIX e sem os 5%.
+// Os preços só chegam (state.ecom) para quem tem a permissão no cadastro de usuários; o banco confere tudo de novo ao gravar.
+const TAB_ECOM = { id: 'ecommerce', nome: 'E-commerce', pct: 0, ufs: [] };
+const ecom = () => state.ecom || {};
+const podeEcom = () => Object.keys(ecom()).length > 0;
+const ehEcom = o => o.regiao !== undefined ? o.regiao === TAB_ECOM.id : o.tabela === 'ecommerce';
+const tabelasOrc = d => podeEcom() || (d && ehEcom(d)) ? [...regioes(), TAB_ECOM] : regioes();
+const avisoForaEcom = nome => `"${nome}" não faz parte da tabela E-commerce. Este produto não pode entrar neste orçamento.`;
+const precoOrc = (p, d, onde, meta) => { if (!ehEcom(d)) return comPct(p.preco, pctOrc(d, onde)); const e = ecom()[p.id]; return !e ? 0 : meta && e.metaPreco ? e.metaPreco : e.preco; };
 const usaTabela = onde => onde !== 'ped' && !repCat() && regioes().length > 0;
-const regOrc = d => d.regiao ? regioes().find(r => r.id === d.regiao) || null : null;
+const regOrc = d => d.regiao === TAB_ECOM.id ? TAB_ECOM : d.regiao ? regioes().find(r => r.id === d.regiao) || null : null;
 const pctOrc = (d, onde) => usaTabela(onde) ? (regOrc(d) || {}).pct || 0 : 0;
 const semTabela = (d, onde) => usaTabela(onde) && !regOrc(d);
 const AVISO_TABELA = 'Selecione uma Tabela de Preço para visualizar os preços.';
 function tabelaDoRascunho(o) {                                     // ao abrir um orçamento gravado
+  if (o.tabela === 'ecommerce') return TAB_ECOM.id;
   if (o.regiao_id && regioes().some(r => r.id === o.regiao_id)) return o.regiao_id;
   const r = regioes().find(x => segue(o, x)); return r ? r.id : undefined;
 }
@@ -48,9 +58,10 @@ function notaRegiao(d, onde, so) {
   const uf = ufOrc(d, onde), r = regOrc(d), daUF = uf ? regiaoDaUF(uf) : null;
   return `<div class="orc-reg${r ? '' : ' falta'}" data-onde="${onde}" style="margin:0 0 12px">
     ${onde === 'oe' ? '' : '<p class="leg" style="margin:0 0 6px"><b>Tabela de Preço</b></p>'}
-    <div class="pk-cats tab-preco" role="radiogroup" aria-label="Tabela de Preço">${regioes().map(x => `<button class="chip${r && x.id === r.id ? ' on' : ''}" role="radio" data-act="orc-reg" data-id="${esc(x.id)}" data-onde="${onde}" aria-checked="${!!r && x.id === r.id}" ${so ? 'disabled' : ''}>${esc(x.nome)}</button>`).join('')}</div>
-    <p class="note" style="margin:6px 0 0">${r ? `Preços pela tabela <b>${esc(r.nome)}</b>. Ao trocar a tabela, os preços dos itens e o total mudam junto.` : `<b>${AVISO_TABELA}</b>`}
-      ${daUF && (!r || daUF.id !== r.id) ? ` O cliente é de ${esc(uf)}: a tabela desse estado é <b>${esc(daUF.nome)}</b>.` : ''}</p></div>`;
+    <div class="pk-cats tab-preco" role="radiogroup" aria-label="Tabela de Preço">${tabelasOrc(d).map(x => `<button class="chip${r && x.id === r.id ? ' on' : ''}" role="radio" data-act="orc-reg" data-id="${esc(x.id)}" data-onde="${onde}" aria-checked="${!!r && x.id === r.id}" ${so ? 'disabled' : ''}>${esc(x.nome)}</button>`).join('')}</div>
+    ${d.avisoTab ? `<p class="err" role="alert" style="margin:8px 0 0">${esc(d.avisoTab)}</p>` : ''}
+    <p class="note" style="margin:6px 0 0">${r === TAB_ECOM ? `Tabela <b>E-commerce</b>: preço fechado por produto, só para os produtos desta tabela. Pagamento somente no PIX, sem parcelamento, e o preço já é o final.${podeEcom() ? '' : ' <b>Você não tem permissão para usar esta tabela: o orçamento abre só para consulta.</b>'}` : r ? `Preços pela tabela <b>${esc(r.nome)}</b>. Ao trocar a tabela, os preços dos itens e o total mudam junto.` : `<b>${AVISO_TABELA}</b>`}
+      ${daUF && r !== TAB_ECOM && (!r || daUF.id !== r.id) ? ` O cliente é de ${esc(uf)}: a tabela desse estado é <b>${esc(daUF.nome)}</b>.` : ''}</p></div>`;
 }
 // a cidade/UF do cliente mudou: refaz o quadro da tabela (a dica do estado) sem tirar o foco de quem digita. A tabela não muda sozinha.
 function regiaoNaTela(d, onde) {
@@ -72,9 +83,9 @@ function orcEditor(d, onde, so) {
       <div class="orc-prod">${it.produto_id || !it.livre ? `<div class="orc-desc"><b>${esc(it.descricao || 'Item')}</b>${it.codigo ? `<small>${esc(it.codigo)}</small>` : ''}</div>`
         : `<input class="inp" aria-label="Descrição do item ${i + 1}" placeholder="Descreva o item" data-oi="descricao" data-i="${i}" data-onde="${onde}" value="${esc(it.descricao)}" ${dis}>`}</div>
       <label class="orc-n"><span>Qtd.</span><input class="inp" type="number" min="1" max="9999" step="1" inputmode="numeric" data-oi="quantidade" data-i="${i}" data-onde="${onde}" value="${esc(it.quantidade)}" ${dis}></label>
-      <label class="orc-n"><span>Preço un. (R$)</span><input class="inp" type="number" min="0" step="0.01" inputmode="decimal" data-oi="preco_unit" data-i="${i}" data-onde="${onde}" value="${esc(it.preco_unit)}" ${dis}></label>
+      <label class="orc-n"><span>Preço un. (R$)</span><input class="inp" type="number" min="0" step="0.01" inputmode="decimal" data-oi="preco_unit" data-i="${i}" data-onde="${onde}" value="${esc(it.preco_unit)}" ${so || ehEcom(d) ? 'disabled' : ''}></label>
       <span class="orc-sub" data-sub="${i}">${brl((+it.quantidade || 0) * (+it.preco_unit || 0))}</span>
-      ${so ? '' : `<button class="btn ghost sm" data-act="orc-item-rem" data-i="${i}" data-onde="${onde}" aria-label="Tirar o item ${i + 1}">×</button>`}</div>`).join('');
+      ${so ? '' : `<button class="btn ghost sm" data-act="orc-item-rem" data-i="${i}" data-onde="${onde}" aria-label="Tirar o item ${i + 1}">×</button>`}${metaItem(d, it, i, onde, so)}</div>`).join('');
   const sit = d.situacao || 'aberto';
   return `<div class="tabs orc-abas" role="tablist">
       <button role="tab" aria-selected="${aba === 'itens'}" data-act="orc-aba" data-aba="itens" data-onde="${onde}">Itens do orçamento</button>
@@ -90,41 +101,51 @@ function orcEditor(d, onde, so) {
       <label class="field" style="margin-top:10px"><span>Por que não fechou</span><textarea rows="5" data-oe="motivo_detalhe" data-onde="${onde}" placeholder="Ex.: achou o frete caro para Rio Preto; o concorrente fez R$ 200 a menos no FF011; pediu para ver de novo no mês que vem." ${dis}>${esc(d.motivo_detalhe)}</textarea></label>
       <p class="note" style="margin:8px 0 0">Situação agora: ${chipOrc(sit)}</p>`}`;
 }
+// Programa de Metas (tabela E-commerce): quem faz o orçamento assinala a meta no item. Não há controle de volume; fica gravado quem assinalou.
+function metaItem(d, it, i, onde, so) {
+  if (!ehEcom(d)) return ''; const e = ecom()[it.produto_id]; if (!it.meta_semanal && !(e && e.metaPreco)) return '';
+  const quem = it.meta_semanal && it.meta_por_nome ? ` <span class="note">Preço de meta assinalado por <b>${esc(it.meta_por_nome)}</b>${it.meta_em ? ' em ' + dtHora(it.meta_em) : ''}.</span>` : '';
+  return `<div class="orc-meta"><label class="check"><input type="checkbox" data-act="orc-meta" data-i="${i}" data-onde="${onde}" ${it.meta_semanal ? 'checked' : ''} ${so ? 'disabled' : ''}><span><b>Meta semanal</b>${e && e.metaPreco ? ` (${e.metaQtd} un. por semana): ${brl(e.metaPreco)} no lugar de ${brl(e.preco)}` : ''}</span></label>${quem}</div>`;
+}
 /* montador do orçamento: escolhe o produto com cliques, depois a grelha (obrigatória) e o forno (opcional) */
 function montador(d, onde) {
   const k = d.pick || (d.pick = { cat: 'colors', busca: '', modelo: '', sel: '', forno: '', qtd: 1 });
-  const ativos = vendaveis(), u = eu(), pct = pctOrc(d, onde), sem = semTabela(d, onde), pv = v => sem ? 0 : comPct(v, pct);
+  const ec = onde !== 'ped' && ehEcom(d), ativos = ec ? vendaveis().filter(p => ecom()[p.id]).sort((a, b) => ecom()[a.id].ordem - ecom()[b.id].ordem) : vendaveis();
+  const u = eu(), pct = pctOrc(d, onde), sem = semTabela(d, onde), pv = v => sem ? 0 : comPct(v, pct), pp = p => ec ? precoOrc(p, d, onde) : pv(p.preco);
   const de = (a, x) => `data-act="${a}" data-onde="${onde}"${x || ''}`;
   if (k.modelo) {
     const g = modelos(ativos).find(m => m.some(p => p.id === k.modelo)) || [], p0 = g[0];
     if (!p0) { k.modelo = ''; return montador(d, onde); }
     if (g.length === 1) k.sel = p0.id;
-    const at = g.find(p => p.id === k.sel), p = at || p0, fs = fornosDe(p, 'base', u).map(f => ({ ...f, preco: pv(f.preco) })), fa = fs.find(f => f.p.id === k.forno);
+    const at = g.find(p => p.id === k.sel), p = at || p0, fs = (ec ? [] : fornosDe(p, 'base', u)).map(f => ({ ...f, preco: pv(f.preco) })), fa = fs.find(f => f.p.id === k.forno);
     if (!fa) k.forno = '';
-    const tot = at ? (pv(at.preco) + (fa ? fa.preco : 0)) * (k.qtd || 1) : 0;
+    const tot = at ? (pp(at) + (fa ? fa.preco : 0)) * (k.qtd || 1) : 0;
     return `<div class="mont" id="mont-${onde}"><div class="mont-top"><button class="linkbtn" ${de('pk-voltar')}>← Voltar aos produtos</button></div>
       <div class="mont-sel"><div class="ph">${fotoDe(p, p.nome)}</div><div><h4>${esc(p.nome)}</h4>
-        ${g.length > 1 ? `<p class="leg">1. Escolha a grelha <span class="opc obr">obrigatória</span></p><div class="pk-ops">${g.map(x => `<button class="pk-op${x.id === k.sel ? ' sel' : ''}" ${de('pk-grelha', ` data-id="${esc(x.id)}"`)} aria-pressed="${x.id === k.sel}"><b>${esc(GRELHAS[x.grelha] || detalhe(x))}</b><small>${esc(x.codigo || '')}</small>${sem ? '' : `<span>${precoTxt(pv(x.preco))}</span>`}</button>`).join('')}</div>`
-          : `<p class="leg">${grelhaDe(p) ? `Grelha: <b>${esc(grelhaDe(p))}</b> (única deste modelo)` : esc(detalhe(p) || '')} · ${esc(p.codigo || '')} ${sem ? '' : ` · <b>${precoTxt(pv(p.preco))}</b>`}</p>`}
+        ${g.length > 1 ? `<p class="leg">1. Escolha a grelha <span class="opc obr">obrigatória</span></p><div class="pk-ops">${g.map(x => `<button class="pk-op${x.id === k.sel ? ' sel' : ''}" ${de('pk-grelha', ` data-id="${esc(x.id)}"`)} aria-pressed="${x.id === k.sel}"><b>${esc(GRELHAS[x.grelha] || detalhe(x))}</b><small>${esc(x.codigo || '')}</small>${sem ? '' : `<span>${precoTxt(pp(x))}</span>`}</button>`).join('')}</div>`
+          : `<p class="leg">${grelhaDe(p) ? `Grelha: <b>${esc(grelhaDe(p))}</b> (única deste modelo)` : esc(detalhe(p) || '')} · ${esc(p.codigo || '')} ${sem ? '' : ` · <b>${precoTxt(pp(p))}</b>`}</p>`}
         ${fs.length ? `<p class="leg">${g.length > 1 ? '2. ' : ''}Forno <span class="opc">opcional</span></p><div class="pk-ops">
           <button class="pk-op${fa ? '' : ' sel'}" ${de('pk-forno', ' data-id=""')} aria-pressed="${!fa}"><b>Sem forno</b></button>
           ${fs.map(f => `<button class="pk-op${f === fa ? ' sel' : ''}" ${de('pk-forno', ` data-id="${esc(f.p.id)}"`)} aria-pressed="${f === fa}"><b>${esc(nomeForno(f.p, true))}</b><small>${esc(f.p.codigo || '')}</small>${sem ? '' : `<span>+ ${brl(f.preco)}</span>`}</button>`).join('')}</div>`
+          : ec ? (ecom()[p.id].metaPreco ? `<p class="note">Tem preço de meta: ${brl(ecom()[p.id].metaPreco)} para ${ecom()[p.id].metaQtd} un. por semana. Depois de adicionar, assinale "Meta semanal" no item.</p>` : '')
           : ehFogao(p) ? `<p class="note">${specDe(p, 'forno interno') || specDe(p, 'forno') ? 'Este fogão já vem com forno.' : 'Este modelo não leva forno avulso.'}</p>` : ''}
         <div class="pk-fim"><div class="qty"><button ${de('pk-qtd', ' data-d="-1"')} aria-label="Diminuir">−</button><b class="pk-q">${k.qtd || 1}</b><button ${de('pk-qtd', ' data-d="1"')} aria-label="Aumentar">+</button></div>
           <button class="btn" ${de('pk-add')} ${at && !sem && (onde !== 'ped' || at.preco > 0) ? '' : 'disabled'}>${sem ? 'Selecione a Tabela de Preço' : !at ? 'Escolha a grelha' : onde === 'ped' && !(at.preco > 0) ? 'Sem preço na tabela' : `Adicionar ${onde === 'ped' ? 'ao pedido' : 'ao orçamento'} · ${brl(tot)}`}</button></div>
       </div></div></div>`;
   }
   const q = (k.busca || '').trim().toLowerCase(), cats = state.catalogo.categorias.filter(c => c.ativa !== false && ativos.some(p => p.cat === c.id));
-  const base = ativos.filter(p => q ? (p.nome + ' ' + (p.codigo || '') + ' ' + (p.cor || '')).toLowerCase().includes(q) || ativos.some(x => x.grupo && x.grupo === p.grupo && (x.codigo || '').toLowerCase().includes(q)) : p.cat === k.cat);
-  const lista = modelos(filtrarFogao(base, k));
-  return `<div class="mont" id="mont-${onde}">${sem ? `<p class="err" style="margin:0 0 8px">${AVISO_TABELA}</p>` : ''}<div class="mont-top"><b>Adicionar produto</b>
+  const acha = p => (p.nome + ' ' + (p.codigo || '') + ' ' + (p.cor || '')).toLowerCase().includes(q) || ativos.some(x => x.grupo && x.grupo === p.grupo && (x.codigo || '').toLowerCase().includes(q));
+  const base = ativos.filter(p => q ? acha(p) : ec || p.cat === k.cat), lista = modelos(ec ? base : filtrarFogao(base, k));
+  const fora = ec && q ? vendaveis().filter(p => !ecom()[p.id] && acha(p)).slice(0, 24) : [];          // fora da tabela E-commerce: aparece na busca, mas não entra
+  return `<div class="mont" id="mont-${onde}">${sem ? `<p class="err" style="margin:0 0 8px">${AVISO_TABELA}</p>` : ''}${k.aviso ? `<p class="err" role="alert" id="pkAviso" style="margin:0 0 8px">${esc(k.aviso)}</p>` : ''}<div class="mont-top"><b>Adicionar produto${ec ? ' da tabela E-commerce' : ''}</b>
       <input class="inp" type="search" placeholder="Buscar por nome ou código" data-pk="busca" data-onde="${onde}" value="${esc(k.busca)}" aria-label="Buscar produto">
-      ${onde === 'ped' ? '' : `<button class="btn ghost sm" ${de('pk-livre')}>Item avulso (escrever)</button>`}</div>
-    ${q ? '' : `<div class="pk-cats">${cats.map(c => `<button class="chip${c.id === k.cat ? ' on' : ''}" ${de('pk-cat', ` data-id="${esc(c.id)}"`)}>${esc(c.nome)}</button>`).join('')}</div>`}
-    ${chipsFogao(base, k, 'pk-ff', ` data-onde="${onde}"`)}
-    <div class="pk-grid">${lista.slice(0, 60).map(g => { const p = g[0], mn = Math.min(...g.map(x => x.preco > 0 ? pv(x.preco) : Infinity)), fo = g.some(x => (x.fornos || []).length);
+      ${onde === 'ped' || ec ? '' : `<button class="btn ghost sm" ${de('pk-livre')}>Item avulso (escrever)</button>`}</div>
+    ${q || ec ? '' : `<div class="pk-cats">${cats.map(c => `<button class="chip${c.id === k.cat ? ' on' : ''}" ${de('pk-cat', ` data-id="${esc(c.id)}"`)}>${esc(c.nome)}</button>`).join('')}</div>`}
+    ${ec ? '' : chipsFogao(base, k, 'pk-ff', ` data-onde="${onde}"`)}
+    <div class="pk-grid">${lista.slice(0, 60).map(g => { const p = g[0], mn = Math.min(...g.map(x => pp(x) > 0 ? pp(x) : ec || !(x.preco > 0) ? Infinity : 0)), fo = !ec && g.some(x => (x.fornos || []).length), mt = ec && ecom()[p.id].metaPreco;
       return `<button class="pk-card" ${de('pk-modelo', ` data-id="${esc(p.id)}"`)}><span class="ph">${fotoDe(p, '')}</span><b>${esc(p.cat === 'colors' ? `${p.nome} (${p.cor})` : p.nome)}</b>
-        <small>${esc(g.map(x => x.codigo).filter(Boolean).join(' · '))}</small><span class="pk-pr">${sem ? '' : isFinite(mn) ? (g.length > 1 ? 'a partir de ' : '') + brl(mn) : 'Preço a definir'}${g.length > 1 ? ' · 2 grelhas' : ''}${fo ? ' · forno opcional' : ''}</span></button>`; }).join('') || '<p class="note">Nenhum produto encontrado.</p>'}</div></div>`;
+        <small>${esc(g.map(x => x.codigo).filter(Boolean).join(' · '))}</small><span class="pk-pr">${sem ? '' : isFinite(mn) ? (g.length > 1 ? 'a partir de ' : '') + brl(mn) : 'Preço a definir'}${g.length > 1 ? ' · 2 grelhas' : ''}${fo ? ' · forno opcional' : ''}</span>${mt ? `<small>Meta semanal: ${brl(mt)}</small>` : ''}</button>`; }).join('') || `<p class="note">${ec ? 'Nenhum produto da tabela E-commerce nesta busca.' : 'Nenhum produto encontrado.'}</p>`}</div>
+    ${fora.length ? `<p class="leg" style="margin:12px 0 6px"><b>Fora da tabela E-commerce</b> (não entram neste orçamento)</p><div class="pk-grid pk-fora">${fora.map(p => `<button class="pk-card" ${de('pk-fora', ` data-id="${esc(p.id)}"`)}><b>${esc(p.nome)}</b><small>${esc(p.codigo || '')}</small></button>`).join('')}</div>` : ''}</div>`;
 }
 // confere o rascunho antes de gravar; devolve a mensagem de erro ou ''
 const repCat = () => !!state.repCat && !!eu() && eu().papel === 'representante';
@@ -132,6 +153,7 @@ function problemaOrc(d) {
   const itens = d.itens.filter(i => i.produto_id || (i.descricao || '').trim());
   if (semTabela(d, d.cliente ? 'oe' : 'dr') && !d.pedido_id) return 'Selecione a Tabela de Preço do orçamento antes de salvar.';
   if (!itens.length) return 'Coloque pelo menos um item no orçamento.';
+  if (ehEcom(d)) { if (!podeEcom()) return 'Você não tem permissão para usar a tabela E-commerce.'; const f = itens.find(i => !ecom()[i.produto_id]); if (f) return avisoForaEcom(f.descricao || 'Item'); }
   if (itens.some(i => !(+i.quantidade >= 1))) return 'Informe a quantidade de cada item.';
   if (itens.some(i => !(+i.preco_unit >= 0))) return 'Confira o preço dos itens.';
   if (repCat() && !d.pedido_id) {                       // representante com produtos escolhidos: só os dele, nunca abaixo do valor liberado
@@ -143,8 +165,8 @@ function problemaOrc(d) {
   if (d.situacao === 'nao_concluido' && !d.motivo) return 'Na aba "Por que não fechou", escolha o motivo.';
   return '';
 }
-const corpoOrc = d => ({ regiao_id: repCat() || !regioes().length ? undefined : (regOrc(d) || {}).id || null, id: d.id || '', prospect_id: d.prospect_id, ligacao_id: d.ligacao_id || '', situacao: d.situacao, validade: d.validade || '', obs: d.obs, motivo: d.situacao === 'nao_concluido' ? d.motivo : '', motivo_detalhe: d.situacao === 'nao_concluido' ? d.motivo_detalhe : '',
-  itens: d.itens.filter(i => i.produto_id || (i.descricao || '').trim()).map(i => ({ produto_id: i.produto_id, descricao: i.descricao.trim(), codigo: i.codigo, quantidade: Math.round(+i.quantidade), preco_unit: +i.preco_unit || 0 })) });
+const corpoOrc = d => ({ tabela: ehEcom(d) ? 'ecommerce' : '', ...(ehEcom(d) ? { forma_pagamento: 'pix' } : {}), regiao_id: repCat() || !regioes().length ? undefined : ehEcom(d) ? null : (regOrc(d) || {}).id || null, id: d.id || '', prospect_id: d.prospect_id, ligacao_id: d.ligacao_id || '', situacao: d.situacao, validade: d.validade || '', obs: d.obs, motivo: d.situacao === 'nao_concluido' ? d.motivo : '', motivo_detalhe: d.situacao === 'nao_concluido' ? d.motivo_detalhe : '',
+  itens: d.itens.filter(i => i.produto_id || (i.descricao || '').trim()).map(i => ({ produto_id: i.produto_id, descricao: i.descricao.trim(), codigo: i.codigo, quantidade: Math.round(+i.quantidade), preco_unit: +i.preco_unit || 0, meta_semanal: ehEcom(d) && !!i.meta_semanal })) });
 
 /* gaveta do orçamento */
 function dOrcamento(dr, u) {
@@ -218,11 +240,11 @@ Object.assign(acts, {
   'lig-orc-tirar': () => { delete ui.lig.orc; renderApp(); },
   'orc-aba': e => { const d = orcDraft(e.dataset.onde); if (!d) return; d.aba = e.dataset.aba; redesenharOrc(e.dataset.onde); },
   'orc-item-add': e => { const d = orcDraft(e.dataset.onde); if (!d) return; d.itens.push(itemVazio()); redesenharOrc(e.dataset.onde); },
-  'orc-item-rem': e => { const d = orcDraft(e.dataset.onde); if (!d) return; d.itens.splice(+e.dataset.i, 1); redesenharOrc(e.dataset.onde); },
+  'orc-item-rem': e => { const d = orcDraft(e.dataset.onde); if (!d) return; d.itens.splice(+e.dataset.i, 1); d.avisoTab = ''; redesenharOrc(e.dataset.onde); },
   'orc-novo': e => { ui.drawer = { tipo: 'orcamento', draft: novoOrc(e.dataset.id) }; renderDrawer(); },
   'abrir-orc': e => { const o = orcDe(e.dataset.id); if (!o) return; ui.drawer = { tipo: 'orcamento', draft: rascunhoOrc(o) }; renderDrawer(); },
   'orc-f': e => { ui.orcF = e.dataset.f; renderApp(); },
-  'orc-reg-aplicar': e => { const onde = e.dataset.onde, d = orcDraft(onde); if (!d) return; const pct = pctOrc(d, onde);
+  'orc-reg-aplicar': e => { const onde = e.dataset.onde, d = orcDraft(onde); if (!d) return; if (ehEcom(d)) return; const pct = pctOrc(d, onde);
     d.itens.forEach(i => { const p = i.produto_id && prod(i.produto_id); if (p && p.preco > 0) i.preco_unit = comPct(p.preco, pct); }); redesenharOrc(onde); toast('Preços atualizados para a região do cliente.'); },
   'orc-salvar': async () => {
     const dr = ui.drawer, d = dr.draft, u = eu(); if (!podeOrc(d, u) || ui.ocupado) return;
@@ -237,12 +259,16 @@ Object.assign(acts, {
       .concat(orcs().filter(o => { const d = diaDe(o.criado_em), p = prospectDe(o.prospect_id) || {}; return d >= de && d <= ate && (!r.vendedor || o.vendedor_id === r.vendedor) && (!r.cidade || (p.cidade + '/' + p.uf) === r.cidade); })
         .map(o => { const p = prospectDe(o.prospect_id) || {}; return [o.numero, dataBR(diaDe(o.criado_em)), nomeVend(o.vendedor_id), p.loja, p.cidade, p.uf, telFmt(p.telefone || ''), resumoItens(o), totalOrc(o).toFixed(2).replace('.', ','), SIT_ORC[o.situacao][0], MOTIVOS[o.motivo] || '', o.motivo_detalhe, o.validade ? dataBR(o.validade) : '', o.obs]; }))); }
 });
-const pk = e => { const d = orcDraft(e.dataset.onde); return d && d.pick ? [d, d.pick] : [null, null]; };
+const pk = e => { const d = orcDraft(e.dataset.onde); if (d && d.pick) d.pick.aviso = ''; return d && d.pick ? [d, d.pick] : [null, null]; };
 const pkVolta = onde => { redesenharOrc(onde); const m = $(`#mont-${onde}`); if (m && m.getBoundingClientRect().top < 0) m.scrollIntoView({ block: 'start' }); };
 Object.assign(acts, {
   'pk-ff': e => { const [d, k] = pk(e); if (!d) return; k[e.dataset.k] = e.dataset.v; redesenharOrc(e.dataset.onde); },
   'pk-cat': e => { const [d, k] = pk(e); if (!d) return; k.cat = e.dataset.id; redesenharOrc(e.dataset.onde); },
   'pk-modelo': e => { const [d, k] = pk(e); if (!d) return; Object.assign(k, { modelo: e.dataset.id, sel: '', forno: '', qtd: 1 }); pkVolta(e.dataset.onde); },
+  'pk-fora': e => { const [d, k] = pk(e), p = prod(e.dataset.id); if (!d || !p) return; k.aviso = avisoForaEcom(rotulo(p)); redesenharOrc(e.dataset.onde); toast(`${rotulo(p)} não faz parte da tabela E-commerce.`); },
+  'orc-meta': e => { const onde = e.dataset.onde, d = orcDraft(onde), it = d && d.itens[+e.dataset.i], p = it && prod(it.produto_id); if (!p || !ehEcom(d) || !podeOrc(d, eu()) || !(ecom()[p.id] || {}).metaPreco) return redesenharOrc(onde);
+    it.meta_semanal = e.checked; it.meta_por_nome = e.checked ? eu().nome : ''; it.meta_em = ''; it.preco_unit = precoOrc(p, d, onde, e.checked); redesenharOrc(onde);
+    toast(e.checked ? `Meta semanal: ${rotulo(p)} a ${brl(it.preco_unit)}.` : `Meta retirada: ${rotulo(p)} a ${brl(it.preco_unit)}.`); },
   'pk-voltar': e => { const [d, k] = pk(e); if (!d) return; k.modelo = ''; pkVolta(e.dataset.onde); },
   'pk-grelha': e => { const [d, k] = pk(e); if (!d) return; k.sel = e.dataset.id; redesenharOrc(e.dataset.onde); },
   'pk-forno': e => { const [d, k] = pk(e); if (!d) return; k.forno = e.dataset.id; redesenharOrc(e.dataset.onde); },
@@ -252,7 +278,8 @@ Object.assign(acts, {
   'pk-add': e => {
     const [d, k] = pk(e); if (!d) return; const p = prod(k.sel); if (!p) return;
     if (semTabela(d, e.dataset.onde)) return toast(AVISO_TABELA);
-    const q = k.qtd || 1, f = k.forno && prod(k.forno);
+    const ec = e.dataset.onde !== 'ped' && ehEcom(d); if (ec && !ecom()[p.id]) { k.modelo = ''; k.aviso = avisoForaEcom(rotulo(p)); return redesenharOrc(e.dataset.onde); }
+    const q = k.qtd || 1, f = !ec && k.forno && prod(k.forno);
     if (e.dataset.onde === 'ped') {                                   // pedido: itens com o código e a quantidade
       if (!(p.preco > 0)) return;
       d.itens = d.itens.filter(i => i.produto);
@@ -261,8 +288,7 @@ Object.assign(acts, {
       renderApp(); return toast(`${q} × ${rotulo(p)}${f ? ' + forno' : ''} no pedido.`);
     }
     d.itens = d.itens.filter(i => i.produto_id || (i.descricao || '').trim());
-    const pct = pctOrc(d, e.dataset.onde);
-    const por = (x) => { const ja = d.itens.find(i => i.produto_id === x.id); if (ja) ja.quantidade = (+ja.quantidade || 0) + q; else d.itens.push({ produto_id: x.id, descricao: rotulo(x), codigo: x.codigo || '', quantidade: q, preco_unit: comPct(x.preco, pct) }); };
+    const por = (x) => { const ja = d.itens.find(i => i.produto_id === x.id); if (ja) ja.quantidade = (+ja.quantidade || 0) + q; else d.itens.push({ produto_id: x.id, descricao: rotulo(x), codigo: x.codigo || '', quantidade: q, preco_unit: precoOrc(x, d, e.dataset.onde) }); };
     por(p); if (f) por(f);
     Object.assign(k, { modelo: '', sel: '', forno: '', qtd: 1 });
     redesenharOrc(e.dataset.onde); toast(`${q} × ${rotulo(p)}${f ? ' + forno' : ''} no orçamento.`);
@@ -270,7 +296,7 @@ Object.assign(acts, {
 });
 let tPk = null;
 document.addEventListener('input', ev => { const t = ev.target; if (!t.dataset || t.dataset.pk !== 'busca') return; const d = orcDraft(t.dataset.onde); if (!d || !d.pick) return;
-  d.pick.busca = t.value; clearTimeout(tPk); tPk = setTimeout(() => { const onde = t.dataset.onde; redesenharOrc(onde); const i = $(`[data-pk=busca][data-onde="${onde}"]`); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 300); });
+  d.pick.busca = t.value; d.pick.aviso = ''; clearTimeout(tPk); tPk = setTimeout(() => { const onde = t.dataset.onde; redesenharOrc(onde); const i = $(`[data-pk=busca][data-onde="${onde}"]`); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 300); });
 Object.assign(chgs, { 'orc-todos': e => { ui.orcTodos = e.checked; renderApp(); } });
 // digitação nos campos do orçamento: guarda no rascunho; o total se atualiza sem redesenhar (para não perder o cursor)
 function campoOrc(t, final) {
@@ -286,7 +312,7 @@ function campoOrc(t, final) {
   if (k === 'produto_id') {
     if (!final) return;
     if (t.value === '__livre') Object.assign(it, { produto_id: '', descricao: '', codigo: '', livre: true });
-    else { const p = prod(t.value); Object.assign(it, p ? { produto_id: p.id, descricao: rotulo(p), codigo: p.codigo || '', preco_unit: comPct(p.preco, pctOrc(d, onde)), livre: false } : itemVazio()); }
+    else { const p = prod(t.value); Object.assign(it, p ? { produto_id: p.id, descricao: rotulo(p), codigo: p.codigo || '', preco_unit: precoOrc(p, d, onde), livre: false } : itemVazio()); }
     return redesenharOrc(onde);
   }
   it[k] = k === 'descricao' ? t.value : t.value === '' ? '' : Number(t.value);
@@ -297,7 +323,19 @@ function campoOrc(t, final) {
 document.addEventListener('input', ev => { const t = ev.target; if (t.dataset && (t.dataset.oe || t.dataset.oi)) campoOrc(t, false); });
 // região do preço escolhida no orçamento: os itens do cadastro passam para a tabela + a % dela
 Object.assign(acts, { 'orc-reg': e => { const onde = e.dataset.onde, d = orcDraft(onde); if (!d || !podeOrc(d, eu())) return;
-  if (!regioes().some(r => r.id === e.dataset.id)) return; d.regiao = e.dataset.id; d.erro = ''; if (ui.drawer && ui.drawer.draft === d) ui.drawer.erro = ''; const pct = pctOrc(d, onde);
-  d.itens.forEach(i => { const p = i.produto_id && prod(i.produto_id); if (p && p.preco > 0) i.preco_unit = comPct(p.preco, pct); });
+  const nova = e.dataset.id, era = ehEcom(d); if (!(nova === TAB_ECOM.id ? podeEcom() : regioes().some(r => r.id === nova))) return;
+  d.avisoTab = '';
+  if (nova === TAB_ECOM.id) {                                       // só entra na E-commerce com todos os itens da tabela dela
+    const fora = d.itens.filter(i => (i.produto_id || i.livre || (i.descricao || '').trim()) && !ecom()[i.produto_id]);
+    if (fora.length) { d.avisoTab = `Para usar a tabela E-commerce, tire antes ${fora.length > 1 ? 'os itens que não fazem' : 'o item que não faz'} parte dela: ${fora.map(i => i.descricao || 'item avulso').join(', ')}.`; redesenharOrc(onde); return toast('Há produto que não faz parte da tabela E-commerce.'); }
+    if (d.pick) Object.assign(d.pick, { modelo: '', sel: '', forno: '', busca: '' });
+  }
+  d.regiao = nova; d.erro = ''; if (ui.drawer && ui.drawer.draft === d) ui.drawer.erro = ''; const ec = ehEcom(d);
+  if (ec !== era) {                                                 // E-commerce: só PIX, sem os 5%. Saindo dela, o PIX volta a ter o desconto
+    d.itens.forEach(i => { i.meta_semanal = false; i.meta_por_nome = ''; i.meta_em = ''; });
+    if (ec) { if (d.cliente) { d.forma = 'pix'; d.dias = []; } d.desconto_pct = 0; } else if (d.cliente) d.desconto_pct = d.forma === 'pix' ? PIX_DESC : 0;
+    d.fechando = false; d.fecha = null; if (d.pick) d.pick.aviso = '';
+  }
+  d.itens.forEach(i => { const p = i.produto_id && prod(i.produto_id); if (p && (ec || era || p.preco > 0)) i.preco_unit = precoOrc(p, d, onde, i.meta_semanal); });
   redesenharOrc(onde); toast(`Tabela de Preço: ${regOrc(d).nome}.`); } });
 document.addEventListener('change', ev => { const t = ev.target; if (t.dataset && (t.dataset.oe || t.dataset.oi)) campoOrc(t, true); });

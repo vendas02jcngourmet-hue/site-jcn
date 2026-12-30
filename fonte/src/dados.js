@@ -56,6 +56,8 @@ async function carregarCatalogo() {
   const rep = new Map(libRep.map(x => [x.produto_id, Number(x.preco)])); state.repCat = rep.size > 0;
   // acréscimo por região (estado): tabela + a % da região; sem a atualização 13 no banco, fica só a tabela
   state.regioes = interno ? (await SB.sel('regioes_preco', 'select=*&order=ordem.asc,nome.asc').catch(() => [])).map(r => ({ id: r.id, nome: r.nome, pct: Number(r.percentual) || 0, ufs: r.ufs || [], ordem: r.ordem })) : [];
+  // tabela E-commerce (atualização 28): o banco só entrega para quem tem a permissão
+  state.ecom = {}; if (interno) (await SB.sel('ecommerce_precos', 'select=*&order=ordem.asc').catch(() => [])).forEach(r => { state.ecom[r.produto_id] = { preco: Number(r.preco), metaQtd: r.meta_qtd, metaPreco: r.meta_preco == null ? 0 : Number(r.meta_preco), ordem: r.ordem }; });
   const catDe = new Map(cats.map(c => [c.id, CAT_ID[c.slug] || c.slug]));
   const preco = new Map(precos.map(x => [x.produto_id, Number(x.valor)])), vitr = new Map(vit.map(x => [x.produto_id, Number(x.preco)]));
   const fotosDe = {}, fornosDe2 = {};
@@ -91,7 +93,7 @@ async function carregarContas() {
   const [perfis, lib] = await Promise.all([selTudo('perfis', 'select=*&order=criado_em.asc,id.asc'), selTudo('catalogo_loja', 'select=*&order=loja_id.asc,produto_id.asc')]);
   const libDe = {}; lib.forEach(x => { (libDe[x.loja_id] = libDe[x.loja_id] || {})[x.produto_id] = Number(x.preco); });
   state.usuarios = perfis.map(r => ({ id: r.id, nome: r.nome, email: r.email || '', login: r.login || '', papel: r.papel, empresa: r.empresa || '', doc: r.documento || '', cidade: r.cidade || '', contato: r.contato || '',
-    vendedorResp: r.vendedor_id || '', ativo: !!r.ativo, senha: true, liberados: r.papel === 'ecommerce' || r.papel === 'representante' ? (libDe[r.id] || {}) : undefined }));
+    vendedorResp: r.vendedor_id || '', ativo: !!r.ativo, podeEcom: !!r.pode_ecommerce, senha: true, liberados: r.papel === 'ecommerce' || r.papel === 'representante' ? (libDe[r.id] || {}) : undefined }));
   espelho.usuarios = clone(state.usuarios);
 }
 function pedidoDe(r, itens, anexos, parcelas) {
@@ -473,15 +475,15 @@ const NUCLEO = {
   // usuário da equipe (não loja): criar ou editar, com os produtos e valores do representante
   async salvarUsuario(u, senha, antigo) {
     const lib = u.papel === 'representante' ? u.liberados : {};
-    const perfil = { nome: u.nome, papel: u.papel, empresa: u.empresa || null, contato: u.contato || null, ativo: !!u.ativo };
+    const perfil = { nome: u.nome, papel: u.papel, empresa: u.empresa || null, contato: u.contato || null, ativo: !!u.ativo, pode_ecommerce: !!u.podeEcom };
     if (!antigo) return NUCLEO.criarAcesso({ email: u.email, senha, perfil, liberados: Object.keys(lib).length ? lib : undefined });
     if (u.email !== (antigo.email || '').toLowerCase()) await SB.rpc('definir_email', { p_usuario: antigo.id, p_email: u.email });
-    const era = { nome: antigo.nome, papel: antigo.papel, empresa: antigo.empresa || null, contato: antigo.contato || null, ativo: !!antigo.ativo };
+    const era = { nome: antigo.nome, papel: antigo.papel, empresa: antigo.empresa || null, contato: antigo.contato || null, ativo: !!antigo.ativo, pode_ecommerce: !!antigo.podeEcom };
     const muda = {}; Object.keys(perfil).forEach(k => { if (perfil[k] !== era[k]) muda[k] = perfil[k]; });
     if (Object.keys(muda).length) { const r = await SB.upd('perfis', { id: antigo.id }, muda); if (!r.length) throw new Error('Você não tem permissão para alterar este usuário.'); }
     await NUCLEO.gravarLiberados(antigo.id, antigo.liberados || {}, lib);
     if (senha) await SB.rpc('definir_senha', { p_usuario: antigo.id, p_senha: senha });
-    await carregarContas();
+    await carregarContas(); if (antigo.id === SB.id && 'pode_ecommerce' in muda) await carregarCatalogo();
     return antigo.id;
   },
   async cancelarPedido(id, motivo) {
