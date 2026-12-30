@@ -82,7 +82,7 @@ try:
     pg.select_option('[data-k=vendedor]', C_); W(); ok(pg.locator('.tbl tbody tr').count() == 2, 'filtro por região'); pg.select_option('[data-k=vendedor]', ''); W(); pg.screenshot(path=R + '/testes/shots/t37_admin.png')
     with pg.expect_download() as dl: pg.click('[data-act=pc-csv]')
     ok('Vendedora da região' in open(dl.value.path(), encoding='utf-8-sig').read(), 'planilha com a vendedora da região')
-    ir(pg, 'rel-lig'); pg.select_option('[data-k=per]', 'tudo'); W(); ok('MARIANA GARCIA' in pg.inner_text('#relVend') and pg.locator('#relLista tbody tr').count() == 11, 'relatório: todas as ligações, no nome de quem registrou')
+    ir(pg, 'rel-lig'); pg.select_option('[data-k=per]', 'tudo'); W(); ok('MARIANA GARCIA' in pg.inner_text('#relVend') and pg.locator('#relLista tbody tr').count() == int(banco('select count(distinct prospect_id) from ligacoes')) and pg.inner_text('#relTiles .t-val') == banco('select count(*) from ligacoes'), 'relatório: cada cliente uma vez, e todas as ligações contadas')
     banco(f"update vendas_regioes set vendedor_id = '{E_}' where uf = 'BA'"); ok(dona('7133330001') == 'ELAINE', 'mudou a regra no banco: as lojas são separadas de novo')
     ok(not errs, 'sem erros: ' + ' | '.join(errs)[:300])
 finally: srv.terminate()

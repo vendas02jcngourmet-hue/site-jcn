@@ -66,8 +66,9 @@ try:
     pg.select_option('[data-k=per]', 'mes'); W(); ok(pg.locator('.barras .bdia').count() >= 1, 'ligações por dia no mês')
     pg.select_option('[data-k=vendedor]', banco("select id from perfis where email='bruno@jcn.test'")); W(); ok('Nenhuma ligação' in pg.inner_text('#relLista'), 'filtro por vendedor')
     pg.select_option('[data-k=vendedor]', ''); W(); pg.screenshot(path=R + '/testes/shots/t11_relatorio.png', full_page=True)
-    with pg.expect_download() as d: pg.click('[data-act=rel-csv]')
-    ok(open(d.value.path(), encoding='utf-8-sig').read().count('\n') == 4, 'baixar as ligações do período em planilha')
+    for sel, q in ((':not([data-todas])', 3), ('[data-todas]', 4)):
+        with pg.expect_download() as d: pg.click('[data-act=rel-csv]' + sel)
+        ok(open(d.value.path(), encoding='utf-8-sig').read().count('\n') == q, f'baixar em planilha: {q} linhas (um por cliente; histórico completo)')
     ir(pg, 'clientes'); pg.click('[data-act=abrir-prospect] >> text=Restaurante Sabor'); W(); pg.click('[data-act=lig-apagar]'); W(150); pg.click('[data-act=lig-apagar]'); parado(pg)
     ok(banco("select count(*) from ligacoes") == '3', 'administração apaga uma ligação')
     # segurança direta
