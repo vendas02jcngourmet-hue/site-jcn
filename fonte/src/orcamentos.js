@@ -80,10 +80,11 @@ function vOrcEditor(u, d) {
       ${cc('telefone', 'Telefone / WhatsApp', 'inputmode="tel"')}${cc('email', 'E-mail', 'type="email"')}${cc('cidade', 'Cidade/UF', 'placeholder="Ex.: Catanduva/SP"')}</div></div>
   ${usaTabela('oe') ? `<div class="panel" id="painelTabela"><h2>Tabela de Preço</h2>${notaRegiao(d, 'oe', so)}</div>` : ''}
   <div class="panel"><h2>Condições</h2>
-    <div class="opts formas" role="radiogroup" aria-label="Forma de pagamento">${Object.entries(FORMAS_ORC).map(([k, t]) => `<label class="opt${d.forma === k ? ' sel' : ''}"><input type="radio" name="oeforma" value="${k}" data-act="oe-forma" ${d.forma === k ? 'checked' : ''} ${so ? 'disabled' : ''}><span class="on"><b>${t}</b></span></label>`).join('')}</div>
+    <div class="opts formas" role="radiogroup" aria-label="Forma de pagamento">${(ehEcom(d) ? [['pix', 'PIX (preço final, sem parcelamento)']] : Object.entries(FORMAS_ORC)).map(([k, t]) => `<label class="opt${d.forma === k ? ' sel' : ''}"><input type="radio" name="oeforma" value="${k}" data-act="oe-forma" ${d.forma === k ? 'checked' : ''} ${so ? 'disabled' : ''}><span class="on"><b>${t}</b></span></label>`).join('')}</div>
+    ${ehEcom(d) ? '<p class="note" id="soPix">Na tabela E-commerce o pagamento é somente no PIX. O preço já é o final: não há parcelamento nem o desconto de 5%.</p>' : ''}
     ${d.forma === 'boleto' ? `<h3 class="sub3">Vencimento das parcelas, em dias</h3><div class="dias" role="group" aria-label="Dias das parcelas">${BOLETO_DIAS.map(x => `<label class="dia${d.dias.includes(x) ? ' on' : ''}"><input type="checkbox" data-act="oe-dia" data-d="${x}" ${d.dias.includes(x) ? 'checked' : ''} ${so ? 'disabled' : ''}>${x}</label>`).join('')}</div>
       <p class="note" id="planoBoleto"${d.dias.length ? '' : ' hidden'}>${textoPlano(d)}</p>` : ''}
-    ${d.forma === 'pix' && !descPctOrc(d) && !so ? `<p class="note" id="pixSemDesc">Este orçamento foi salvo com PIX sem o desconto. <button class="linkbtn" data-act="oe-pix-desc">Aplicar o desconto de ${PIX_DESC}%</button></p>` : ''}
+    ${d.forma === 'pix' && !descPctOrc(d) && !so && !ehEcom(d) ? `<p class="note" id="pixSemDesc">Este orçamento foi salvo com PIX sem o desconto. <button class="linkbtn" data-act="oe-pix-desc">Aplicar o desconto de ${PIX_DESC}%</button></p>` : ''}
     ${d.forma === 'pix' && descPctOrc(d) ? `<p class="note">Desconto de ${PIX_DESC}% no PIX sobre o subtotal dos produtos (o frete não entra). Veja o total em Produtos.</p>` : ''}
     <div class="grid3" style="margin-top:10px"><label class="field"><span>Frete</span><select data-ox="frete" ${so ? 'disabled' : ''}><option value="">Escolha</option>${[...new Set([...FRETES_ORC, d.frete].filter(Boolean))].map(x => `<option ${x === d.frete ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
       <label class="field"><span>Prazo de entrega</span><input data-ox="prazo" value="${esc(d.prazo)}" placeholder="Ex.: 15 dias úteis" maxlength="120" ${so ? 'disabled' : ''}></label>
@@ -108,11 +109,12 @@ function planoNaTela(d) { const n = $('#planoBoleto'); if (n && d.forma === 'bol
 const totalFecha = (d, forma) => totalOrc({ itens: d.itens, desconto_pct: forma === 'pix' && (d.forma !== 'pix' || descPctOrc(d)) ? PIX_DESC : 0 });
 function painelFechar(d) {
   const f = d.fecha || (d.fecha = { forma: d.forma === 'boleto' ? 'boleto' : 'pix', dias: d.dias.slice() });
+  if (ehEcom(d)) f.forma = 'pix';
   return `<div class="panel fechar-box" id="painelFechar"><h2>Fechar o orçamento nº ${esc(d.numero)}</h2>
     <p class="note" style="margin:0 0 10px">Confirme a forma de pagamento combinada com <b>${esc(d.cliente.nome || '')}</b>. O orçamento fecha em <b id="fcTotal">${brl(totalFecha(d, f.forma))}</b>, e o PDF passa a mostrar esta condição. Depois de fechado ele não muda mais: só a administração pode reabrir.</p>
     <div class="opts formas" role="radiogroup" aria-label="Pagamento do fechamento">
-      <label class="opt${f.forma === 'pix' ? ' sel' : ''}"><input type="radio" name="fcforma" value="pix" data-act="fc-forma" ${f.forma === 'pix' ? 'checked' : ''}><span class="on"><b>PIX</b><small>${d.forma === 'pix' && !descPctOrc(d) ? 'Sem o desconto, como está no orçamento.' : `Com ${PIX_DESC}% de desconto.`}</small></span></label>
-      <label class="opt${f.forma === 'boleto' ? ' sel' : ''}"><input type="radio" name="fcforma" value="boleto" data-act="fc-forma" ${f.forma === 'boleto' ? 'checked' : ''}><span class="on"><b>Boleto parcelado</b><small>Sem o desconto do PIX.</small></span></label></div>
+      <label class="opt${f.forma === 'pix' ? ' sel' : ''}"><input type="radio" name="fcforma" value="pix" data-act="fc-forma" ${f.forma === 'pix' ? 'checked' : ''}><span class="on"><b>PIX</b><small>${ehEcom(d) ? 'Preço final da tabela E-commerce, sem o desconto de 5%.' : d.forma === 'pix' && !descPctOrc(d) ? 'Sem o desconto, como está no orçamento.' : `Com ${PIX_DESC}% de desconto.`}</small></span></label>
+      ${ehEcom(d) ? '' : `<label class="opt${f.forma === 'boleto' ? ' sel' : ''}"><input type="radio" name="fcforma" value="boleto" data-act="fc-forma" ${f.forma === 'boleto' ? 'checked' : ''}><span class="on"><b>Boleto parcelado</b><small>Sem o desconto do PIX.</small></span></label>`}</div>
     ${f.forma === 'boleto' ? `<div class="dias" role="group" aria-label="Dias das parcelas" style="margin-top:10px">${BOLETO_DIAS.map(x => `<label class="dia${f.dias.includes(x) ? ' on' : ''}"><input type="checkbox" data-act="fc-dia" data-d="${x}" ${f.dias.includes(x) ? 'checked' : ''}>${x}</label>`).join('')}</div>` : ''}
     <div class="bar" style="margin:12px 0 0"><button class="btn ok" data-act="oe-fechar-ok">Confirmar fechamento</button><button class="btn ghost" data-act="oe-fechar-nao">Cancelar</button></div></div>`;
 }
@@ -219,8 +221,8 @@ Object.assign(acts, {
   'oe-voltar': () => { ui.orcEd = null; renderApp(); scrollTo(0, 0); },
   'ol-sit': e => { ui.orcLista.sit = e.dataset.v; renderApp(); },
   // PIX: 5% de desconto (definido, nunca somado: clicar de novo não acumula). Outra condição: sem desconto.
-  'oe-forma': e => { const d = ui.orcEd; d.forma = e.value; d.desconto_pct = d.forma === 'pix' ? PIX_DESC : 0; renderApp(); },
-  'oe-pix-desc': () => { const d = ui.orcEd; if (d.forma === 'pix') { d.desconto_pct = PIX_DESC; renderApp(); toast(`Desconto PIX de ${PIX_DESC}% aplicado. Salve o orçamento para gravar.`); } },
+  'oe-forma': e => { const d = ui.orcEd; if (ehEcom(d)) return renderApp(); d.forma = e.value; d.desconto_pct = d.forma === 'pix' ? PIX_DESC : 0; renderApp(); },
+  'oe-pix-desc': () => { const d = ui.orcEd; if (d.forma === 'pix' && !ehEcom(d)) { d.desconto_pct = PIX_DESC; renderApp(); toast(`Desconto PIX de ${PIX_DESC}% aplicado. Salve o orçamento para gravar.`); } },
   'oe-dia': e => { const d = ui.orcEd, x = +e.dataset.d; d.dias = BOLETO_DIAS.filter(k => k === x ? e.checked : d.dias.includes(k)); renderApp(); },
   'oe-salvar': async () => { if (ui.ocupado) return; ui.ocupado = true; try { await salvarOrcEd(); } catch (err) { ui.orcEd.erro = msgErro(err); renderApp(); } finally { ui.ocupado = false; } },
   'oe-pdf': async e => {

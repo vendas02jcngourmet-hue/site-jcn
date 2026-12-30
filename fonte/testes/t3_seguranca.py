@@ -49,7 +49,7 @@ try:
     print('--- visitante (sem login)')
     for t in ['precos', 'pedidos', 'itens_pedido', 'perfis', 'configuracoes', 'catalogo_loja', 'anexos', 'parcelas_boleto', 'pedidos_totais', 'vendas_confirmadas', 'financeiro_por_vendedor', 'parcelas_em_aberto']:
         r = http('GET', f'rest/v1/{t}?select=*'); ok(vazio(r) or r[0] in (401, 403), f'visitante não lê {t}: {r[0]} {str(r[1])[:40]}')
-    r = http('GET', 'rest/v1/vitrine?select=*'); ok(r[0] == 200 and len(r[1]) == 168 and set(r[1][0]) == {'produto_id', 'preco'}, f'visitante lê só o preço final da loja: {len(r[1])} linhas, colunas {sorted(r[1][0])}')
+    r = http('GET', 'rest/v1/vitrine?select=*'); ok(r[0] == 200 and len(r[1]) == 169 and set(r[1][0]) == {'produto_id', 'preco'}, f'visitante lê só o preço final da loja: {len(r[1])} linhas, colunas {sorted(r[1][0])}')
     ok(negado(http('POST', 'rest/v1/pedidos', [{'origem': 'site', 'cliente_nome': 'x', 'cliente_telefone': '1', 'entrega': {}, 'acrescimo': -90}], pref=REP)), 'visitante não grava direto em pedidos')
     ok(negado(http('PATCH', f'rest/v1/precos?produto_id=eq.{zilda}', {'valor': 1}, pref=REP)) and banco(f"select valor from precos where produto_id = '{zilda}'") == '1490.00', 'visitante não altera preço')
     ok(negado(http('PATCH', f'rest/v1/produtos?id=eq.{zilda}', {'nome': 'hackeado'}, pref=REP)) and negado(http('DELETE', f'rest/v1/produtos?id=eq.{zilda}', pref=REP)) and banco(f"select nome from produtos where id = '{zilda}'") == 'Zilda', 'visitante não altera nem apaga produto')
@@ -82,7 +82,7 @@ try:
 
     print('--- representante')
     r = http('GET', 'rest/v1/pedidos?select=*', token=pau); ok(vazio(r), 'representante não vê pedido da vendedora')
-    ok(len(http('GET', 'rest/v1/precos?select=*', token=pau)[1]) == 168, 'representante lê a tabela de preços')
+    ok(len(http('GET', 'rest/v1/precos?select=*', token=pau)[1]) == 169, 'representante lê a tabela de preços')
     st, j = http('POST', 'rest/v1/pedidos', [{'origem': 'interno', 'vendedor_id': pauId, 'cliente_nome': 'Cliente do Paulo'}], pau, pref=REP); pedP = j[0]['id']; ok(st == 201, 'representante lança o pedido dele')
     http('POST', 'rest/v1/itens_pedido', [{'pedido_id': pedP, 'produto_id': zilda, 'quantidade': 1, 'preco_unit': 5}], pau, pref=REP)
     ok(negado(http('POST', 'rest/v1/pedidos', [{'origem': 'interno', 'vendedor_id': marId, 'cliente_nome': 'em nome da Marina'}], pau, pref=REP)), 'representante não lança pedido em nome de outra pessoa')
